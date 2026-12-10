@@ -1,0 +1,114 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { pubgUidSchema, usernameSchema } from "@/lib/validations";
+import { Button } from "@/components/ui/button";
+import { Input, Label } from "@/components/ui/input";
+
+export function OnboardingForm() {
+  const supabase = createClient();
+  const router = useRouter();
+  const [username, setUsername] = useState("");
+  const [pubgPlayerName, setPubgPlayerName] = useState("");
+  const [pubgUid, setPubgUid] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+
+    const parsedUsername = usernameSchema.safeParse(username);
+    if (!parsedUsername.success) {
+      setError(parsedUsername.error.issues[0]?.message ?? "Invalid username.");
+      return;
+    }
+
+    if (pubgUid.trim()) {
+      const parsedUid = pubgUidSchema.safeParse(pubgUid);
+      if (!parsedUid.success) {
+        setError(parsedUid.error.issues[0]?.message ?? "Invalid PUBG UID.");
+        return;
+      }
+    }
+
+    setLoading(true);
+    try {
+      const { error: rpcErr } = await supabase.rpc("complete_own_profile_username", {
+        requested_username: parsedUsername.data,
+      });
+
+      if (rpcErr) {
+        setError(rpcErr.message);
+        return;
+      }
+
+      if (pubgPlayerName.trim() || pubgUid.trim()) {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (user) {
+          await supabase
+            .from("profiles")
+            .update({
+              pubg_player_name: pubgPlayerName.trim() || null,
+              pubg_uid: pubgUid.trim() || null,
+            })
+            .eq("id", user.id);
+        }
+      }
+
+      router.push("/dashboard");
+      router.refresh();
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+      {error && (
+        <div role="alert" className="rounded border border-red-500/40 bg-red-950/50 px-3 py-2 text-xs text-red-200">
+          {error}
+        </div>
+      )}
+
+      <div>
+        <Label htmlFor="onb-username">Unique Username</Label>
+        <Input
+          id="onb-username"
+          required
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder="pak_sniper77"
+        />
+      </div>
+
+      <div>
+        <Label htmlFor="onb-ign">PUBG Mobile In-Game Name (Optional)</Label>
+        <Input
+          id="onb-ign"
+          value={pubgPlayerName}
+          onChange={(e) => setPubgPlayerName(e.target.value)}
+          placeholder="B!SniperPK"
+        />
+      </div>
+
+      <div>
+        <Label htmlFor="onb-uid">PUBG Mobile Character ID / UID (Optional)</Label>
+        <Input
+          id="onb-uid"
+          value={pubgUid}
+          onChange={(e) => setPubgUid(e.target.value)}
+          placeholder="5123456789"
+        />
+      </div>
+
+      <Button type="submit" className="w-full" size="lg" disabled={loading}>
+        {loading ? "Completing setup..." : "Complete Profile"}
+      </Button>
+    </form>
+  );
+}

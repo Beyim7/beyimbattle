@@ -1,0 +1,198 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import { usernameSchema } from "@/lib/validations";
+import { Button } from "@/components/ui/button";
+import { Input, Label } from "@/components/ui/input";
+
+export function RegisterForm() {
+  const supabase = createClient();
+
+  const [username, setUsername] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  async function handleRegister(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    const parsedUsername = usernameSchema.safeParse(username);
+    if (!parsedUsername.success) {
+      setError(parsedUsername.error.issues[0]?.message ?? "Invalid username.");
+      return;
+    }
+
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const siteUrl =
+        process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          emailRedirectTo: `${siteUrl}/auth/callback?next=/dashboard`,
+          data: {
+            username: parsedUsername.data,
+            full_name: fullName.trim() || undefined,
+          },
+        },
+      });
+
+      if (signUpError) {
+        setError(signUpError.message);
+        return;
+      }
+
+      if (data.session) {
+        window.location.href = "/dashboard";
+        return;
+      }
+
+      setSuccess(
+        "Verification email sent! Check your inbox and click the confirmation link to activate your account."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleGoogleSignup() {
+    setError("");
+    setLoading(true);
+    try {
+      const siteUrl =
+        process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${siteUrl}/auth/callback?next=/dashboard`,
+        },
+      });
+      if (oauthError) {
+        setError(oauthError.message);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="mt-6 space-y-5">
+      {error && (
+        <div
+          role="alert"
+          className="rounded border border-red-500/40 bg-red-950/50 px-3 py-2 text-xs text-red-200"
+        >
+          {error}
+        </div>
+      )}
+      {success && (
+        <div
+          role="status"
+          className="rounded border border-brand/50 bg-brand/10 px-3 py-3 text-xs text-brand"
+        >
+          {success}
+        </div>
+      )}
+
+      <form onSubmit={handleRegister} className="space-y-4">
+        <div>
+          <Label htmlFor="reg-username">Username</Label>
+          <Input
+            id="reg-username"
+            type="text"
+            required
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder="ghost_pk99"
+            aria-describedby="username-hint"
+          />
+          <p id="username-hint" className="mt-1 text-[11px] text-arena-muted">
+            3-24 lowercase letters, numbers, or underscores.
+          </p>
+        </div>
+
+        <div>
+          <Label htmlFor="reg-fullname">Full Name (Optional)</Label>
+          <Input
+            id="reg-fullname"
+            type="text"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="Hamza Khan"
+          />
+        </div>
+
+        <div>
+          <Label htmlFor="reg-email">Email</Label>
+          <Input
+            id="reg-email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="player@example.com"
+          />
+        </div>
+
+        <div>
+          <Label htmlFor="reg-password">Password</Label>
+          <Input
+            id="reg-password"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Minimum 8 characters"
+          />
+        </div>
+
+        <Button type="submit" className="w-full" size="lg" disabled={loading}>
+          {loading ? "Creating account..." : "Create Account"}
+        </Button>
+      </form>
+
+      <div className="relative flex items-center py-1">
+        <div className="flex-grow border-t border-arena-border" />
+        <span className="mx-3 text-[11px] uppercase tracking-widest text-arena-muted">
+          or
+        </span>
+        <div className="flex-grow border-t border-arena-border" />
+      </div>
+
+      <Button
+        type="button"
+        variant="secondary"
+        className="w-full"
+        size="lg"
+        onClick={handleGoogleSignup}
+        disabled={loading}
+      >
+        Sign up with Google
+      </Button>
+
+      <p className="text-center text-xs text-arena-muted">
+        Already registered?{" "}
+        <Link href="/login" className="font-bold text-brand hover:underline">
+          Sign in
+        </Link>
+      </p>
+    </div>
+  );
+}

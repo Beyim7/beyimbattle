@@ -1,0 +1,101 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Profile {
+  id               String   @id @db.Uuid
+  username         String   @unique
+  fullName         String?  @map("full_name")
+  pubgPlayerName   String?  @map("pubg_player_name")
+  pubgUid          String?  @map("pubg_uid")
+  avatarUrl        String?  @map("avatar_url")
+  bio              String?
+  profileComplete  Boolean  @default(true) @map("profile_complete")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("profiles")
+}
+
+model UserRole {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      String   @default("player")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([userId, role])
+  @@map("user_roles")
+}
+
+model Team {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  description String?
+  logoUrl     String?      @map("logo_url")
+  leaderId    String       @map("leader_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
+  members     TeamMember[]
+
+  @@map("teams")
+}
+
+model TeamMember {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teamId     String   @map("team_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  memberRole String   @default("member") @map("member_role")
+  joinedAt   DateTime @default(now()) @map("joined_at") @db.Timestamptz(6)
+  team       Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@map("team_members")
+}
+
+model Tournament {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title               String
+  slug                String   @unique
+  description         String
+  game                String   @default("PUBG Mobile")
+  tournamentType      String   @map("tournament_type")
+  entryFee            Decimal  @default(0) @map("entry_fee") @db.Decimal
+  prizePool           Decimal  @default(0) @map("prize_pool") @db.Decimal
+  currency            String   @default("PKR")
+  totalSlots          Int      @map("total_slots")
+  registeredSlots     Int      @default(0) @map("registered_slots")
+  mapName             String   @map("map_name")
+  matchType           String   @map("match_type")
+  registrationOpensAt DateTime @map("registration_opens_at") @db.Timestamptz(6)
+  registrationClosesAt DateTime @map("registration_closes_at") @db.Timestamptz(6)
+  tournamentStartsAt  DateTime @map("tournament_starts_at") @db.Timestamptz(6)
+  status              String   @default("draft")
+  registrationStatus  String   @default("closed") @map("registration_status")
+  manualReview        Boolean  @default(false) @map("manual_review")
+  bannerUrl           String?  @map("banner_url")
+  rules               String   @default("")
+  season              String   @default("Season 1")
+  isFeatured          Boolean  @default(false) @map("is_featured")
+  prizeDistribution   Json     @default("[]") @map("prize_distribution")
+  scoringRules        Json     @map("scoring_rules")
+  createdBy           String   @map("created_by") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("tournaments")
+}
+
+model Wallet {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String   @unique @map("user_id") @db.Uuid
+  balance         BigInt   @default(0)
+  reservedBalance BigInt   @default(0) @map("reserved_balance")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("wallets")
+}

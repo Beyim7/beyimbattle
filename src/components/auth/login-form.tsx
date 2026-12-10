@@ -1,0 +1,189 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input, Label } from "@/components/ui/input";
+
+export function LoginForm({
+  nextPath,
+  initialError,
+  initialMessage,
+}: {
+  nextPath?: string;
+  initialError?: string;
+  initialMessage?: string;
+}) {
+  const router = useRouter();
+  const supabase = createClient();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(
+    initialError === "auth_callback_failed"
+      ? "Authentication callback failed. Please try signing in again."
+      : initialError === "verification_failed"
+        ? "Verification link expired or invalid. Request a new one."
+        : initialError || ""
+  );
+  const [message] = useState(initialMessage || "");
+
+  const safeNext =
+    nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
+      ? nextPath
+      : "/dashboard";
+
+  async function handleEmailLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (signInError) {
+        setError(signInError.message);
+        return;
+      }
+
+      if (data.user) {
+        const [{ data: profile }, { data: roles }, { data: aal }] = await Promise.all([
+          supabase
+            .from("profiles")
+            .select("profile_complete")
+            .eq("id", data.user.id)
+            .maybeSingle(),
+          supabase.from("user_roles").select("role").eq("user_id", data.user.id),
+          supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+        ]);
+
+        if (!profile || !profile.profile_complete) {
+          router.push("/onboarding");
+          router.refresh();
+          return;
+        }
+
+        const isAdmin = (roles ?? []).some(
+          (r) => r.role === "admin" || r.role === "super_admin"
+        );
+        if (isAdmin && safeNext.startsWith("/admin") && aal?.currentLevel !== "aal2") {
+          router.push("/admin/mfa");
+          router.refresh();
+          return;
+        }
+      }
+
+      router.push(safeNext);
+      router.refresh();
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleGoogleLogin() {
+    setError("");
+    setLoading(true);
+    try {
+      const siteUrl =
+        process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+        },
+      });
+      if (oauthError) {
+        setError(oauthError.message);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="mt-6 space-y-5">
+      {error && (
+        <div
+          role="alert"
+          className="rounded border border-red-500/40 bg-red-950/50 px-3 py-2 text-xs text-red-200"
+        >
+          {error}
+        </div>
+      )}
+      {message && (
+        <div className="rounded border border-brand/40 bg-brand/10 px-3 py-2 text-xs text-brand">
+          {message}
+        </div>
+      )}
+
+      <form onSubmit={handleEmailLogin} className="space-y-4">
+        <div>
+          <Label htmlFor="login-email">Email</Label>
+          <Input
+            id="login-email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="player@example.com"
+          />
+        </div>
+        <div>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="login-password">Password</Label>
+            <Link
+              href="/forgot-password"
+              className="mb-1.5 text-xs font-medium text-brand hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <Input
+            id="login-password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
+          />
+        </div>
+        <Button type="submit" className="w-full" size="lg" disabled={loading}>
+          {loading ? "Signing in..." : "Sign in"}
+        </Button>
+      </form>
+
+      <div className="relative flex items-center py-1">
+        <div className="flex-grow border-t border-arena-border" />
+        <span className="mx-3 text-[11px] uppercase tracking-widest text-arena-muted">
+          or
+        </span>
+        <div className="flex-grow border-t border-arena-border" />
+      </div>
+
+      <Button
+        type="button"
+        variant="secondary"
+        className="w-full"
+        size="lg"
+        onClick={handleGoogleLogin}
+        disabled={loading}
+      >
+        Continue with Google
+      </Button>
+
+      <p className="text-center text-xs text-arena-muted">
+        New to BEYIM Battle Zone?{" "}
+        <Link href="/register" className="font-bold text-brand hover:underline">
+          Create player account
+        </Link>
+      </p>
+    </div>
+  );
+}

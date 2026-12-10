@@ -1,0 +1,45 @@
+export const metadata = {
+  title: "Terms & Conditions",
+};
+
+export default function TermsPage() {
+  return (
+    <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+      <h1 className="font-display text-4xl font-black uppercase tracking-tight">
+        Terms &amp; Conditions
+      </h1>
+      <p className="mt-2 text-xs font-mono text-arena-muted">
+        BEYIM BATTLE ZONE · ISLAMABAD, PAKISTAN
+      </p>
+
+      <div className="arena-panel mt-8 space-y-5 rounded p-6 text-sm text-arena-muted">
+        <section>
+          <h2 className="font-display text-xl font-bold uppercase text-arena-text">
+            1. Currency &amp; Wallet Rules
+          </h2>
+          <p className="mt-1">
+            All platform balances operate in integer PKR (1 Coin = 1 PKR). Deposits require manual Easypaisa or JazzCash transfer and receipt verification by administrators. Fraudulent or duplicate receipt submissions result in account suspension.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="font-display text-xl font-bold uppercase text-arena-text">
+            2. Tournament Entry &amp; Refunds
+          </h2>
+          <p className="mt-1">
+            Entry fees are deducted atomically upon registration. Players may cancel before the registration deadline for an automatic full wallet refund. If an event is cancelled by administrators, all active entries are automatically refunded.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="font-display text-xl font-bold uppercase text-arena-text">
+            3. Conduct &amp; Enforcement
+          </h2>
+          <p className="mt-1">
+            Cheating, emulator usage in mobile-only lobbies, account sharing, or abusive conduct results in match disqualification and forfeiture of entry fees and prizes. Admin decisions backed by match logs are final.
+          </p>
+        </section>
+      </div>
+    </main>
+  );
+}

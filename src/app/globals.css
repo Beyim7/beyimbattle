@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --font-display: "Bahnschrift", "DIN Alternate", "Arial Narrow", system-ui, sans-serif;
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+  --arena-bg: #050806;
+  --arena-surface: #0b120d;
+  --arena-elevated: #101a13;
+  --arena-border: #16301f;
+  --arena-border-strong: #1f472d;
+  --arena-brand: #2fd36b;
+  --arena-brand-bright: #3ef07e;
+  --arena-brand-dark: #04110a;
+  --arena-text: #f4f7f4;
+  --arena-muted: #8ea093;
+  scrollbar-color: #214a2f #050806;
+}
+
+@layer base {
+  html {
+    background-color: var(--arena-bg);
+    color: var(--arena-text);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--arena-bg);
+    color: var(--arena-text);
+    line-height: 1.5;
+    overflow-x: clip;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--arena-brand);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: #2fd36b;
+    color: #04110a;
+  }
+}
+
+@layer components {
+  .arena-grid-bg {
+    background-image:
+      linear-gradient(to right, rgb(47 211 107 / 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(47 211 107 / 0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  .arena-panel {
+    background-color: var(--arena-surface);
+    border: 1px solid var(--arena-border);
+  }
+
+  .arena-panel-interactive {
+    background-color: var(--arena-surface);
+    border: 1px solid var(--arena-border);
+    transition: border-color 150ms ease-out, background-color 150ms ease-out;
+  }
+
+  .arena-panel-interactive:hover {
+    border-color: var(--arena-border-strong);
+    background-color: var(--arena-elevated);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
