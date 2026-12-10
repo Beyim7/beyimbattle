@@ -1,10 +1,9 @@
-<<<<<<< HEAD
-# BEYIM BATTLE ZONE — Pakistan PUBG Mobile Esports Platform
+# BEYIM BATTLE ZONE â€” Pakistan PUBG Mobile Esports Platform
 
-> **PAKISTAN · PUBG MOBILE ESPORTS**  
+> **PAKISTAN Â· PUBG MOBILE ESPORTS**  
 > **DROP IN. RISE UP.**  
 > *Find your lobby. Bring your squad. Earn your place.*  
-> **SOLO · DUO · SQUAD · ISLAMABAD, PAKISTAN**
+> **SOLO Â· DUO Â· SQUAD Â· ISLAMABAD, PAKISTAN**
 
 Complete full-stack PUBG Mobile tournament platform built with **Next.js App Router**, **TypeScript**, **Tailwind CSS**, **Prisma ORM**, and **Supabase** (PostgreSQL, Auth, TOTP MFA, Storage, Row Level Security, Database RPCs, and Realtime).
 
@@ -40,7 +39,7 @@ npm.cmd install
 
 ### 2. Configure Environment Variables
 
-Copy `.env.example` to `.env.local` and fill in your Supabase project values (from **Supabase Dashboard → Project Settings → API**):
+Copy `.env.example` to `.env.local` and fill in your Supabase project values (from **Supabase Dashboard â†’ Project Settings â†’ API**):
 
 ```cmd
 copy .env.example .env.local
@@ -66,13 +65,13 @@ This application reuses Supabase project **BEYIM BATTLE ZONE V2** (`pldekzlyoqce
 
 Version-controlled SQL migrations are stored in `supabase/migrations/`:
 
-- `20261210120000_m5_storage_and_public_directory.sql` — Storage buckets (`tournament-banners`, `team-logos`), storage RLS policies, `public_profiles` sync trigger, and `get_tournament_participants` RPC.
-- `20261210121000_m5_team_invitations_and_rpcs.sql` — `team_invitations` table and atomic team management RPCs.
-- `20261210122000_m5_paid_tournaments_wallet_and_prizes.sql` — Paid tournament registration, atomic entry refunds, prize payouts, withdrawal payout references, and Super Admin role RPC.
-- `20261210123000_m5_matches_credentials_results_leaderboard.sql` — `matches`, isolated `match_credentials`, `match_participants`, `match_results`, `leaderboard_entries`, and time-gated Room ID/Password reveal RPC.
-- `20261210124000_m5_platform_settings_and_support.sql` — `platform_settings`, `contact_messages`, notifications broadcast, and admin dashboard stats RPC.
-- `20261210124500_m5_revoke_anon_definer_exec.sql` — Hardens `EXECUTE` permissions on `SECURITY DEFINER` RPCs.
-- `20261210125000_m5_contact_rpc.sql` — Safe `submit_contact_message` RPC.
+- `20261210120000_m5_storage_and_public_directory.sql` â€” Storage buckets (`tournament-banners`, `team-logos`), storage RLS policies, `public_profiles` sync trigger, and `get_tournament_participants` RPC.
+- `20261210121000_m5_team_invitations_and_rpcs.sql` â€” `team_invitations` table and atomic team management RPCs.
+- `20261210122000_m5_paid_tournaments_wallet_and_prizes.sql` â€” Paid tournament registration, atomic entry refunds, prize payouts, withdrawal payout references, and Super Admin role RPC.
+- `20261210123000_m5_matches_credentials_results_leaderboard.sql` â€” `matches`, isolated `match_credentials`, `match_participants`, `match_results`, `leaderboard_entries`, and time-gated Room ID/Password reveal RPC.
+- `20261210124000_m5_platform_settings_and_support.sql` â€” `platform_settings`, `contact_messages`, notifications broadcast, and admin dashboard stats RPC.
+- `20261210124500_m5_revoke_anon_definer_exec.sql` â€” Hardens `EXECUTE` permissions on `SECURITY DEFINER` RPCs.
+- `20261210125000_m5_contact_rpc.sql` â€” Safe `submit_contact_message` RPC.
 
 If applying migrations to a fresh Supabase project, run them in chronological order via the Supabase SQL Editor or Supabase CLI (`supabase db push`).
 
@@ -117,6 +116,3 @@ npm.cmd run build
 :: Start local production server
 npm.cmd run start
 ```
-=======
-# beyimbattle
->>>>>>> e3185ba34efc1c03f12263666ee6d4008dec39c0
