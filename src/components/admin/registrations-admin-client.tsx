@@ -66,8 +66,8 @@ export function RegistrationsAdminClient({
         </div>
       )}
 
-      <div className="hidden overflow-x-auto arena-panel rounded lg:block">
-        <table className="min-w-[900px] w-full text-left text-sm">
+      <div className="arena-panel overflow-x-auto rounded">
+        <table className="w-full text-left text-xs">
           <thead className="border-b border-arena-border uppercase tracking-wider text-arena-muted">
             <tr>
               <th scope="col" className="px-4 py-3">Tournament</th>
@@ -142,38 +142,6 @@ export function RegistrationsAdminClient({
           </tbody>
         </table>
       </div>
-
-      <ul className="grid gap-3 lg:hidden">
-        {registrations.map((r) => (
-          <li key={`mobile-${r.id}`} className="arena-panel p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs text-arena-muted">Tournament</p>
-                <p className="mt-0.5 break-words font-medium text-arena-text">{r.tournamentTitle}</p>
-                <p className="mt-3 text-xs text-arena-muted">Competitor</p>
-                <p className="mt-0.5 break-words font-medium text-arena-text">
-                  {r.teamName ?? r.player?.pubg_player_name ?? `@${r.player?.username}`}
-                </p>
-                <p className="mt-0.5 break-all font-mono text-xs text-arena-subtle">
-                  @{r.player?.username} · UID {r.player?.pubg_uid ?? "Not set"}
-                </p>
-              </div>
-              <Badge tone={statusToTone(r.registration_status)}>{r.registration_status}</Badge>
-            </div>
-            <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-arena-border pt-3 text-sm">
-              <div><dt className="text-xs text-arena-muted">Slots</dt><dd className="mt-0.5 font-mono">{r.reserved_slots}</dd></div>
-              <div><dt className="text-xs text-arena-muted">Paid</dt><dd className="mt-0.5 font-mono text-brand">{r.paid_amount > 0 ? formatPkr(r.paid_amount) : "FREE"}</dd></div>
-              <div><dt className="text-xs text-arena-muted">Submitted</dt><dd className="mt-0.5 text-xs text-arena-text">{formatDatePkt(r.registered_at)}</dd></div>
-            </dl>
-            <div className="mt-3 flex flex-wrap gap-2 border-t border-arena-border pt-3">
-              {r.registration_status !== "confirmed" && <Button size="sm" variant="primary" disabled={loading} onClick={() => setStatus(r.id, "confirmed")}>Approve</Button>}
-              {r.registration_status !== "rejected" && <Button size="sm" variant="danger" disabled={loading} onClick={() => setStatus(r.id, "rejected")}>Reject</Button>}
-              {r.registration_status !== "cancelled" && <Button size="sm" variant="secondary" disabled={loading} onClick={() => setStatus(r.id, "cancelled")}>Cancel</Button>}
-            </div>
-          </li>
-        ))}
-        {registrations.length === 0 && <li className="arena-panel p-6 text-center text-sm text-arena-muted">No registrations found.</li>}
-      </ul>
     </div>
   );
 }

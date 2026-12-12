@@ -31,7 +31,7 @@ export default async function AdminUsersPage() {
   const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
 
   return (
-    <div className="admin-page space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="font-display text-3xl font-black uppercase tracking-tight">
           Users &amp; Teams Management
@@ -51,9 +51,6 @@ export default async function AdminUsersPage() {
             role: roleMap.get(p.id) ?? "player",
             balance: w?.balance ?? 0,
             reserved_balance: w?.reserved_balance ?? 0,
-            teamNames: (teams ?? [])
-              .filter((team) => (members ?? []).some((member) => member.team_id === team.id && member.user_id === p.id))
-              .map((team) => team.name),
           };
         })}
         teams={(teams ?? []).map((t) => ({
