@@ -35,7 +35,7 @@ export default async function AdminReportsPage() {
   const netRevenue = Math.max(0, entriesTotal - refundsTotal - prizesTotal);
 
   return (
-    <div className="admin-page space-y-8">
+    <div className="space-y-8">
       <div>
         <h1 className="font-display text-3xl font-black uppercase tracking-tight">
           Financial &amp; Tournament Reports
@@ -72,12 +72,11 @@ export default async function AdminReportsPage() {
         </div>
       </section>
 
-      <section className="arena-panel rounded p-5">
-        <h2 className="mb-3 font-display text-xl font-semibold tracking-tight">
-          Tournament fill &amp; prize report
+      <section className="arena-panel overflow-x-auto rounded p-5">
+        <h2 className="mb-3 font-display text-2xl font-bold uppercase">
+          Tournament Fill &amp; Prize Report
         </h2>
-        <div className="hidden overflow-x-auto lg:block">
-        <table className="min-w-[760px] w-full text-left text-sm">
+        <table className="w-full text-left text-xs">
           <thead className="border-b border-arena-border uppercase tracking-wider text-arena-muted">
             <tr>
               <th scope="col" className="px-3 py-2.5">Tournament</th>
@@ -111,26 +110,6 @@ export default async function AdminReportsPage() {
             ))}
           </tbody>
         </table>
-        </div>
-        <ul className="grid gap-3 lg:hidden">
-          {(tournaments ?? []).map((t) => (
-            <li key={`mobile-${t.id}`} className="rounded-panel border border-arena-border bg-arena-bg p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="break-words font-medium text-arena-text">{t.title}</p>
-                  <p className="mt-1 text-sm text-arena-muted">{t.tournament_type.toUpperCase()}</p>
-                </div>
-                <Badge tone={statusToTone(t.status)}>{getTournamentStatusLabel(t.status)}</Badge>
-              </div>
-              <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-arena-border pt-3 text-sm">
-                <div><dt className="text-xs text-arena-muted">Slots</dt><dd className="mt-0.5 font-mono">{t.registered_slots}/{t.total_slots}</dd></div>
-                <div><dt className="text-xs text-arena-muted">Entry</dt><dd className="mt-0.5 font-mono">{formatPkr(t.entry_fee)}</dd></div>
-                <div><dt className="text-xs text-arena-muted">Prize pool</dt><dd className="mt-0.5 font-mono font-semibold text-brand">{formatPkr(t.prize_pool)}</dd></div>
-              </dl>
-            </li>
-          ))}
-          {(tournaments ?? []).length === 0 && <li className="py-6 text-center text-sm text-arena-muted">No tournament report data.</li>}
-        </ul>
       </section>
     </div>
   );

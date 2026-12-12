@@ -1,7 +1,6 @@
 import { requireAdminContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/database";
-import { UserCoinsTable } from "@/components/admin/user-coins-table";
 
 export const metadata = {
   title: "Admin User Coins",
@@ -77,7 +76,7 @@ export default async function AdminUserCoinsPage() {
   const totalAvailable = totalCoins - totalReserved;
 
   return (
-    <div className="admin-page space-y-6">
+    <div className="space-y-6">
       <header>
         <h1 className="font-display text-3xl font-black uppercase tracking-tight">
           User Coins
@@ -87,14 +86,68 @@ export default async function AdminUserCoinsPage() {
         </p>
       </header>
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Wallet totals">
+      <section className="grid gap-4 sm:grid-cols-3" aria-label="Wallet totals">
         <SummaryCard label="Users" value={formatCoins(users.length)} />
         <SummaryCard label="Total Coins" value={formatCoins(totalCoins)} highlight />
-        <SummaryCard label="Reserved Coins" value={formatCoins(totalReserved)} />
         <SummaryCard label="Available Coins" value={formatCoins(totalAvailable)} />
       </section>
 
-      <UserCoinsTable users={users} />
+      <section className="arena-panel overflow-x-auto rounded p-5">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="font-display text-xl font-bold uppercase">All User Wallets</h2>
+            <p className="mt-1 text-xs text-arena-muted">
+              Reserved coins are included in the total balance but are not currently available to spend.
+            </p>
+          </div>
+          <p className="font-mono text-xs text-arena-muted">
+            {formatCoins(totalReserved)} coins reserved
+          </p>
+        </div>
+
+        <table className="w-full min-w-[680px] text-left text-xs">
+          <thead className="border-b border-arena-border uppercase tracking-wider text-arena-muted">
+            <tr>
+              <th scope="col" className="px-3 py-2.5">User</th>
+              <th scope="col" className="px-3 py-2.5">PUBG Name</th>
+              <th scope="col" className="px-3 py-2.5 text-right">Total Coins</th>
+              <th scope="col" className="px-3 py-2.5 text-right">Reserved</th>
+              <th scope="col" className="px-3 py-2.5 text-right">Available</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-arena-border">
+            {users.map((user) => (
+              <tr key={user.id}>
+                <td className="px-3 py-3">
+                  <p className="font-bold">{user.username || user.full_name || "Unnamed user"}</p>
+                  <p className="mt-0.5 font-mono text-[10px] text-arena-muted">
+                    {user.id}
+                  </p>
+                </td>
+                <td className="px-3 py-3 text-arena-muted">
+                  {user.pubg_player_name || "—"}
+                </td>
+                <td className="px-3 py-3 text-right font-mono font-bold text-brand">
+                  {formatCoins(user.balance)}
+                </td>
+                <td className="px-3 py-3 text-right font-mono text-arena-muted">
+                  {formatCoins(user.reserved)}
+                </td>
+                <td className="px-3 py-3 text-right font-mono">
+                  {formatCoins(user.available)}
+                </td>
+              </tr>
+            ))}
+            {users.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-3 py-10 text-center text-arena-muted">
+                  No user profiles found.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </section>
     </div>
   );
 }

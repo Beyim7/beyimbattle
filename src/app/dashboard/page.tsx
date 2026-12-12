@@ -75,7 +75,7 @@ export default async function DashboardOverviewPage({
   const available = Math.max(0, balance - reserved);
 
   return (
-    <div className="player-page space-y-6">
+    <div className="space-y-6">
       {params.error === "unauthorized" && (
         <div role="alert" className="rounded border border-red-500/40 bg-red-950/50 px-4 py-3 text-xs text-red-200">
           Administrative access is restricted to authorized administrators.
@@ -83,17 +83,17 @@ export default async function DashboardOverviewPage({
       )}
 
       {/* Profile Header */}
-      <section className="dashboard-profile-hero arena-panel flex flex-wrap items-center justify-between gap-4 rounded p-6">
+      <section className="arena-panel flex flex-wrap items-center justify-between gap-4 rounded p-6">
         <div className="flex items-center gap-4">
           {avatarSignedUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={avatarSignedUrl}
               alt={viewer.profile.username}
-              className="h-16 w-16 shrink-0 rounded-full border border-arena-border object-cover"
+              className="h-16 w-16 rounded border border-brand object-cover"
             />
           ) : (
-            <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full border border-arena-border bg-arena-elevated font-display text-xl font-semibold text-arena-text">
+            <div className="grid h-16 w-16 place-items-center rounded border border-brand bg-brand/10 font-display text-2xl font-black uppercase text-brand">
               {viewer.profile.username.slice(0, 2)}
             </div>
           )}

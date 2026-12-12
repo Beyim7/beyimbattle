@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, LogOut, Menu, Shield, Wallet, X } from "lucide-react";
+import { Menu, X, Bell, Shield, LogOut, Wallet } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { cn, formatPkr } from "@/lib/utils";
@@ -42,28 +42,30 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-arena-border/80 bg-arena-bg/95 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-arena-border bg-arena-bg/95 backdrop-blur">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-brand-dark"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-brand-dark"
       >
         Skip to main content
       </a>
 
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
         <BrandLogo href="/" />
 
-        <nav aria-label="Primary" className="hidden items-center gap-5 lg:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-6 md:flex">
           {PUBLIC_LINKS.map((item) => {
-            const active = isActive(pathname, item.href);
+            const active =
+              pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60",
-                  active ? "text-brand" : "text-arena-muted hover:text-arena-text"
+                  "text-xs font-bold uppercase tracking-wider transition-colors",
+                  active
+                    ? "text-brand"
+                    : "text-arena-muted hover:text-arena-text"
                 )}
               >
                 {item.label}
@@ -72,55 +74,67 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
           })}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
+        <div className="hidden items-center gap-3 md:flex">
           {viewer ? (
             <>
               <Link
                 href="/dashboard/wallet"
-                className="inline-flex min-h-10 items-center gap-2 rounded-control px-3 font-mono text-xs font-medium text-arena-muted transition-colors hover:bg-arena-elevated hover:text-brand"
+                className="inline-flex items-center gap-1.5 rounded border border-arena-border bg-arena-surface px-2.5 py-1.5 font-mono text-xs font-semibold text-brand hover:border-brand/60"
               >
-                <Wallet aria-hidden="true" className="h-4 w-4" />
+                <Wallet className="h-3.5 w-3.5" />
                 {formatPkr(viewer.walletBalance)}
               </Link>
+
               <Link
                 href="/dashboard/notifications"
                 aria-label={`Notifications (${viewer.unreadNotifications} unread)`}
-                className="relative inline-flex h-10 w-10 items-center justify-center rounded-control text-arena-muted transition-colors hover:bg-arena-elevated hover:text-arena-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded border border-arena-border bg-arena-surface text-arena-muted hover:border-brand/50 hover:text-arena-text"
               >
-                <Bell aria-hidden="true" className="h-4 w-4" />
+                <Bell className="h-4 w-4" />
                 {viewer.unreadNotifications > 0 && (
-                  <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-brand-dark">
-                    {viewer.unreadNotifications > 9 ? "9+" : viewer.unreadNotifications}
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-black text-brand-dark">
+                    {viewer.unreadNotifications > 9
+                      ? "9+"
+                      : viewer.unreadNotifications}
                   </span>
                 )}
               </Link>
+
               <Link href="/dashboard">
-                <Button variant="secondary" size="sm">@{viewer.username}</Button>
+                <Button variant="secondary" size="sm">
+                  @{viewer.username}
+                </Button>
               </Link>
+
               {viewer.isAdmin && (
                 <Link href="/admin">
                   <Button variant="primary" size="sm">
-                    <Shield aria-hidden="true" className="h-3.5 w-3.5" /> Admin
+                    <Shield className="h-3.5 w-3.5" /> Admin
                   </Button>
                 </Link>
               )}
+
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={handleSignOut}
                 disabled={signingOut}
-                aria-label={signingOut ? "Signing out" : "Sign out"}
+                aria-label="Sign out"
               >
-                <LogOut aria-hidden="true" className="h-4 w-4" />
+                <LogOut className="h-4 w-4" />
               </Button>
             </>
           ) : (
             <>
               <Link href="/login">
-                <Button variant="ghost" size="sm">Sign in</Button>
+                <Button variant="ghost" size="sm">
+                  Sign in
+                </Button>
               </Link>
               <Link href="/register">
-                <Button variant="primary" size="sm">Create account</Button>
+                <Button variant="primary" size="sm">
+                  Join the Zone
+                </Button>
               </Link>
             </>
           )}
@@ -128,90 +142,95 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
 
         <button
           type="button"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-control text-arena-muted transition-colors hover:bg-arena-elevated hover:text-arena-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60 lg:hidden"
+          className="inline-flex h-10 w-10 items-center justify-center rounded border border-arena-border bg-arena-surface text-arena-text md:hidden"
           aria-expanded={mobileOpen}
           aria-controls="mobile-menu"
           aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
           onClick={() => setMobileOpen((prev) => !prev)}
         >
-          {mobileOpen ? <X aria-hidden="true" className="h-5 w-5" /> : <Menu aria-hidden="true" className="h-5 w-5" />}
+          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
       {mobileOpen && (
-        <div id="mobile-menu" className="border-t border-arena-border/80 bg-arena-surface px-4 py-4 lg:hidden">
-          <nav aria-label="Mobile" className="mx-auto flex max-w-xl flex-col gap-1">
-            {PUBLIC_LINKS.map((item) => {
-              const active = isActive(pathname, item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "flex min-h-11 items-center rounded-control px-3 text-sm font-medium transition-colors hover:bg-arena-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60",
-                    active ? "text-brand" : "text-arena-text"
-                  )}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
+        <div
+          id="mobile-menu"
+          className="border-t border-arena-border bg-arena-surface px-4 py-4 md:hidden"
+        >
+          <nav aria-label="Mobile" className="flex flex-col gap-2">
+            {PUBLIC_LINKS.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                className="rounded px-3 py-2 text-sm font-bold uppercase tracking-wider text-arena-text hover:bg-arena-elevated"
+              >
+                {item.label}
+              </Link>
+            ))}
 
-            <div className="my-2 border-t border-arena-border/80" />
+            <div className="my-2 border-t border-arena-border" />
 
             {viewer ? (
               <>
                 <Link
                   href="/dashboard"
                   onClick={() => setMobileOpen(false)}
-                  className="flex min-h-11 items-center rounded-control px-3 text-sm font-medium text-brand hover:bg-arena-elevated"
+                  className="rounded px-3 py-2 text-sm font-bold text-brand hover:bg-arena-elevated"
                 >
-                  Player Hub · @{viewer.username}
+                  Player Dashboard (@{viewer.username})
                 </Link>
                 <Link
                   href="/dashboard/wallet"
                   onClick={() => setMobileOpen(false)}
-                  className="flex min-h-11 items-center gap-2 rounded-control px-3 text-sm text-arena-text hover:bg-arena-elevated"
+                  className="rounded px-3 py-2 font-mono text-sm text-arena-text hover:bg-arena-elevated"
                 >
-                  <Wallet aria-hidden="true" className="h-4 w-4 text-arena-muted" />
-                  Wallet · {formatPkr(viewer.walletBalance)}
+                  Wallet: {formatPkr(viewer.walletBalance)}
                 </Link>
                 <Link
                   href="/dashboard/notifications"
                   onClick={() => setMobileOpen(false)}
-                  className="flex min-h-11 items-center gap-2 rounded-control px-3 text-sm text-arena-text hover:bg-arena-elevated"
+                  className="rounded px-3 py-2 text-sm text-arena-text hover:bg-arena-elevated"
                 >
-                  <Bell aria-hidden="true" className="h-4 w-4 text-arena-muted" />
-                  Notifications · {viewer.unreadNotifications} unread
+                  Notifications ({viewer.unreadNotifications} unread)
                 </Link>
                 {viewer.isAdmin && (
                   <Link
                     href="/admin"
                     onClick={() => setMobileOpen(false)}
-                    className="flex min-h-11 items-center gap-2 rounded-control bg-brand/10 px-3 text-sm font-semibold text-brand"
+                    className="rounded bg-brand/10 px-3 py-2 text-sm font-bold text-brand"
                   >
-                    <Shield aria-hidden="true" className="h-4 w-4" /> Admin Control
+                    Admin Panel
                   </Link>
                 )}
                 <button
                   type="button"
                   onClick={handleSignOut}
                   disabled={signingOut}
-                  className="mt-1 flex min-h-11 items-center gap-2 rounded-control px-3 text-left text-sm font-medium text-red-300 transition-colors hover:bg-arena-elevated disabled:opacity-60"
+                  className="mt-1 rounded border border-arena-border px-3 py-2 text-left text-sm font-semibold text-red-300"
                 >
-                  <LogOut aria-hidden="true" className="h-4 w-4" />
-                  {signingOut ? "Signing out…" : "Sign out"}
+                  Sign out
                 </button>
               </>
             ) : (
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <Link href="/login" onClick={() => setMobileOpen(false)}>
-                  <Button variant="secondary" className="w-full">Sign in</Button>
+              <div className="flex gap-2 pt-1">
+                <Link
+                  href="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex-1"
+                >
+                  <Button variant="secondary" className="w-full">
+                    Sign in
+                  </Button>
                 </Link>
-                <Link href="/register" onClick={() => setMobileOpen(false)}>
-                  <Button variant="primary" className="w-full">Create account</Button>
+                <Link
+                  href="/register"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex-1"
+                >
+                  <Button variant="primary" className="w-full">
+                    Register
+                  </Button>
                 </Link>
               </div>
             )}
@@ -220,8 +239,4 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
       )}
     </header>
   );
-}
-
-function isActive(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(`${href}/`);
 }
