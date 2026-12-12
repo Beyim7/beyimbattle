@@ -12,7 +12,7 @@ export function BrandLogo({
 }) {
   const content = (
     <span className={cn("inline-flex items-center gap-3 select-none", className)}>
-      <span className="grid h-10 w-10 place-items-center rounded border border-brand bg-brand/10 font-display text-xl font-black tracking-tight text-brand">
+      <span className="grid h-10 w-10 place-items-center rounded-control border border-brand-green/30 bg-brand-green/10 font-display text-xl font-black tracking-tight text-brand-green">
         B!
       </span>
       {!compact && (

@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 
+const PAGE_SIZE = 20;
+
 const formatCoins = (amount: number) =>
   new Intl.NumberFormat("en-PK", { maximumFractionDigits: 0 }).format(amount);
 
@@ -19,6 +21,7 @@ type UserCoinRow = {
 
 export function UserCoinsTable({ users }: { users: UserCoinRow[] }) {
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
   const filteredUsers = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     if (!normalized) return users;
@@ -27,6 +30,14 @@ export function UserCoinsTable({ users }: { users: UserCoinRow[] }) {
         .some((value) => value?.toLowerCase().includes(normalized))
     );
   }, [query, users]);
+  const pageCount = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageUsers = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filteredUsers.slice(start, start + PAGE_SIZE);
+  }, [currentPage, filteredUsers]);
+  const firstVisible = filteredUsers.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
+  const lastVisible = Math.min(currentPage * PAGE_SIZE, filteredUsers.length);
 
   return (
     <section className="admin-user-coins-list arena-panel rounded p-5" aria-labelledby="user-coins-list-title">
@@ -49,7 +60,10 @@ export function UserCoinsTable({ users }: { users: UserCoinRow[] }) {
         <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-arena-subtle" />
         <Input
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setPage(1);
+          }}
           placeholder="Find a user by username, PUBG name, or account ID"
           className="pl-10"
           type="search"
@@ -75,7 +89,7 @@ export function UserCoinsTable({ users }: { users: UserCoinRow[] }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-arena-border">
-                {filteredUsers.map((user) => (
+                {pageUsers.map((user) => (
                   <tr key={user.id} className="transition-colors hover:bg-arena-elevated/50">
                     <td className="max-w-64 px-3 py-3">
                       <p className="truncate font-medium text-arena-text">
@@ -95,7 +109,7 @@ export function UserCoinsTable({ users }: { users: UserCoinRow[] }) {
           </div>
 
           <ul className="grid gap-3 lg:hidden">
-            {filteredUsers.map((user) => (
+            {pageUsers.map((user) => (
               <li key={user.id} className="rounded-panel border border-arena-border bg-arena-bg p-4">
                 <div className="flex min-w-0 items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -124,6 +138,34 @@ export function UserCoinsTable({ users }: { users: UserCoinRow[] }) {
               </li>
             ))}
           </ul>
+          <div className="mt-5 flex flex-col gap-3 border-t border-arena-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p role="status" aria-live="polite" className="text-sm text-arena-muted">
+              Showing {formatCoins(firstVisible)}–{formatCoins(lastVisible)} of {formatCoins(filteredUsers.length)} accounts
+            </p>
+            <nav aria-label="User wallet pages" className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage(currentPage - 1)}
+                disabled={currentPage <= 1}
+                aria-label="Previous page"
+                className="min-h-11 rounded-control border border-arena-border bg-arena-surface px-4 text-sm font-medium text-arena-text transition-colors hover:border-brand/50 hover:bg-arena-elevated disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                Previous
+              </button>
+              <span aria-current="page" className="min-w-20 text-center text-sm font-medium text-arena-text">
+                {currentPage} / {pageCount}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage(currentPage + 1)}
+                disabled={currentPage >= pageCount}
+                aria-label="Next page"
+                className="min-h-11 rounded-control border border-arena-border bg-arena-surface px-4 text-sm font-medium text-arena-text transition-colors hover:border-brand/50 hover:bg-arena-elevated disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                Next
+              </button>
+            </nav>
+          </div>
         </>
       )}
     </section>

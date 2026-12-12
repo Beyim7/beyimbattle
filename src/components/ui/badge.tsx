@@ -1,13 +1,14 @@
 import { cn } from "@/lib/utils";
 
-type Tone = "brand" | "neutral" | "amber" | "red" | "blue";
+type Tone = "brand" | "green" | "neutral" | "amber" | "red" | "blue";
 
 const toneClasses: Record<Tone, string> = {
   brand: "bg-brand/10 text-brand",
+  green: "bg-brand-green/10 text-brand-green",
   neutral: "bg-arena-elevated text-arena-muted",
-  amber: "bg-amber-400/10 text-amber-300",
-  red: "bg-red-400/10 text-red-300",
-  blue: "bg-sky-400/10 text-sky-300",
+  amber: "bg-amber-500/10 text-amber-800",
+  red: "bg-red-500/10 text-red-700",
+  blue: "bg-sky-500/10 text-sky-800",
 };
 
 export function Badge({
@@ -36,12 +37,13 @@ export function statusToTone(status: string): Tone {
   switch (status) {
     case "registration_open":
     case "open":
+      return "brand";
     case "confirmed":
     case "approved":
     case "completed":
     case "ongoing":
     case "live":
-      return "brand";
+      return "green";
     case "pending":
     case "published":
     case "scheduled":
