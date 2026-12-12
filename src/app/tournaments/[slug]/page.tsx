@@ -147,7 +147,7 @@ export default async function TournamentDetailsPage({
   );
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <main className="public-page mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       {/* Banner */}
       <div className="arena-panel overflow-hidden rounded">
         {banner ? (

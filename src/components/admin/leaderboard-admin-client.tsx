@@ -123,8 +123,8 @@ export function LeaderboardAdminClient({
         </Button>
       </div>
 
-      <div className="arena-panel overflow-x-auto rounded">
-        <table className="w-full text-left text-xs">
+      <div className="hidden overflow-x-auto arena-panel rounded lg:block">
+        <table className="min-w-[900px] w-full text-left text-sm">
           <thead className="border-b border-arena-border uppercase tracking-wider text-arena-muted">
             <tr>
               <th scope="col" className="px-4 py-3">Competitor</th>
@@ -184,6 +184,41 @@ export function LeaderboardAdminClient({
             })}
           </tbody>
         </table>
+      </div>
+
+      <div className="grid gap-3 lg:hidden">
+        {entries.map((row) => {
+          const currentAch = Array.isArray(row.achievements)
+            ? (row.achievements as string[])
+            : [];
+          return (
+            <article key={`mobile-${row.id}`} className="arena-panel p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="break-words font-semibold text-arena-text">{row.display_name}</h3>
+                  <p className="mt-1 text-sm text-arena-muted">{row.tournamentTitle} · {row.mode}</p>
+                </div>
+                <p className="shrink-0 font-mono text-lg font-semibold text-brand">{row.total_points}<span className="ml-1 text-xs font-normal text-arena-muted">pts</span></p>
+              </div>
+              {currentAch.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {currentAch.map((achievement, index) => <Badge key={index} tone="brand">{achievement}</Badge>)}
+                </div>
+              )}
+              <div className="mt-4 grid grid-cols-[1fr_auto] gap-2 border-t border-arena-border pt-3">
+                <Input
+                  aria-label={`Achievements for ${row.display_name}`}
+                  value={achInputs[row.id] ?? currentAch.join(", ")}
+                  onChange={(event) => setAchInputs((prev) => ({ ...prev, [row.id]: event.target.value }))}
+                  placeholder="Champion, MVP, Top Fragger"
+                />
+                <Button size="sm" variant="secondary" disabled={loading} onClick={() => handleSaveAchievements(row.id)}>Save</Button>
+              </div>
+              <p className="mt-2 text-xs text-arena-muted">{row.matches_played} matches · {row.wins} wins · {row.kills} kills</p>
+            </article>
+          );
+        })}
+        {entries.length === 0 && <p className="arena-panel p-6 text-center text-sm text-arena-muted">No leaderboard entries for this selection.</p>}
       </div>
     </div>
   );

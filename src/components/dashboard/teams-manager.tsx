@@ -441,7 +441,7 @@ export function TeamsManager({
 
                 {/* Invite Teammate */}
                 {isCaptain && tm.members.length < 4 && (
-                  <div className="flex flex-wrap items-end gap-2 border-t border-arena-border pt-4">
+                  <div className="team-action-row flex flex-wrap items-end gap-2 border-t border-arena-border pt-4">
                     <div className="flex-1 min-w-[200px]">
                       <Label htmlFor={`invite-${tm.id}`}>
                         Invite Teammate by Username

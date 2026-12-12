@@ -34,20 +34,23 @@ export default async function AdminOverviewPage() {
     platform_revenue_pkr?: number;
   };
 
+  const countValue = (value?: number) => value == null ? "—" : String(value);
+  const moneyValue = (value?: number) => value == null ? "—" : formatPkr(value);
+
   const kpis = [
-    { label: "Total Users", value: String(stats.total_users ?? 0) },
-    { label: "Active Players (UID)", value: String(stats.active_players ?? 0) },
-    { label: "Total Tournaments", value: String(stats.total_tournaments ?? 0) },
-    { label: "Upcoming Tournaments", value: String(stats.upcoming_tournaments ?? 0) },
-    { label: "Live Tournaments", value: String(stats.live_tournaments ?? 0), highlight: true },
-    { label: "Approved Deposits", value: formatPkr(stats.total_deposits_pkr ?? 0) },
-    { label: "Pending Deposits", value: String(stats.pending_deposits ?? 0), warn: (stats.pending_deposits ?? 0) > 0 },
-    { label: "Pending Withdrawals", value: String(stats.pending_withdrawals ?? 0), warn: (stats.pending_withdrawals ?? 0) > 0 },
-    { label: "Platform Revenue", value: formatPkr(stats.platform_revenue_pkr ?? 0), highlight: true },
+    { group: "People", label: "Total Users", value: countValue(stats.total_users) },
+    { group: "People", label: "Active Players · UID linked", value: countValue(stats.active_players) },
+    { group: "Competition", label: "Total Tournaments", value: countValue(stats.total_tournaments) },
+    { group: "Competition", label: "Upcoming Tournaments", value: countValue(stats.upcoming_tournaments) },
+    { group: "Competition", label: "Live Tournaments", value: countValue(stats.live_tournaments), highlight: true },
+    { group: "Finance", label: "Approved Deposits", value: moneyValue(stats.total_deposits_pkr) },
+    { group: "Finance", label: "Pending Deposits", value: countValue(stats.pending_deposits), warn: (stats.pending_deposits ?? 0) > 0 },
+    { group: "Finance", label: "Pending Withdrawals", value: countValue(stats.pending_withdrawals), warn: (stats.pending_withdrawals ?? 0) > 0 },
+    { group: "Finance", label: "Platform Revenue", value: moneyValue(stats.platform_revenue_pkr), highlight: true },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="admin-page space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-black uppercase tracking-tight">
@@ -72,10 +75,11 @@ export default async function AdminOverviewPage() {
         </div>
       </div>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="admin-kpi-grid grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {kpis.map((kpi) => (
-          <div key={kpi.label} className="arena-panel rounded p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-arena-muted">
+          <div key={kpi.label} className="admin-kpi-card arena-panel rounded p-5">
+            <p className="text-[11px] font-medium text-arena-subtle">{kpi.group}</p>
+            <p className="mt-1 text-sm font-medium text-arena-muted">
               {kpi.label}
             </p>
             <p

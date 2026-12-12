@@ -16,7 +16,7 @@ export default async function OnboardingPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-[calc(100dvh-10rem)] max-w-md flex-col justify-center px-4 py-12">
+    <main className="public-page mx-auto flex min-h-[calc(100dvh-10rem)] max-w-md flex-col justify-center px-4 py-12">
       <div className="arena-panel rounded-md p-6 sm:p-8">
         <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-brand">
           ● Player Onboarding

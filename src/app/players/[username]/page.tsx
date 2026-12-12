@@ -54,7 +54,7 @@ export default async function PlayerProfilePage({
   );
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
+    <main className="public-page mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="arena-panel rounded p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-4">

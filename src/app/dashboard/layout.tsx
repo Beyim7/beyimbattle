@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import { requirePlayerContext } from "@/lib/auth";
-import { DashboardNav } from "@/components/dashboard/dashboard-nav";
+import {
+  DashboardMobileNav,
+  DashboardNav,
+} from "@/components/dashboard/dashboard-nav";
 
 export default async function DashboardLayout({
   children,
@@ -14,8 +17,8 @@ export default async function DashboardLayout({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
-        <aside className="space-y-4">
+      <div className="grid gap-6 lg:grid-cols-[240px_1fr] lg:gap-8">
+        <aside className="hidden space-y-4 lg:block">
           <div className="arena-panel rounded p-4">
             <p className="font-mono text-[11px] uppercase tracking-widest text-brand">
               Player Hub
@@ -33,6 +36,7 @@ export default async function DashboardLayout({
 
         <div className="min-w-0">{children}</div>
       </div>
+      <DashboardMobileNav isAdmin={viewer.isAdmin} />
     </div>
   );
 }

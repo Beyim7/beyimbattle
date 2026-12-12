@@ -4,70 +4,110 @@
 
 :root {
   color-scheme: dark;
-  --font-display: "Bahnschrift", "DIN Alternate", "Arial Narrow", system-ui, sans-serif;
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
-  --arena-bg: #050806;
-  --arena-surface: #0b120d;
-  --arena-elevated: #101a13;
-  --arena-border: #16301f;
-  --arena-border-strong: #1f472d;
-  --arena-brand: #2fd36b;
-  --arena-brand-bright: #3ef07e;
-  --arena-brand-dark: #04110a;
-  --arena-text: #f4f7f4;
-  --arena-muted: #8ea093;
-  scrollbar-color: #214a2f #050806;
+  --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --arena-bg: #090a0b;
+  --arena-surface: #141517;
+  --arena-elevated: #1c1d20;
+  --arena-border: #2b2c2f;
+  --arena-border-strong: #3b3c40;
+  --arena-brand: #30d158;
+  --arena-brand-bright: #45df6b;
+  --arena-brand-dark: #07140a;
+  --arena-text: #f5f5f7;
+  --arena-muted: #a1a1a6;
+  --arena-subtle: #73747a;
+
+  /* Apple-inspired system accents, used sparingly alongside BEYIM green. */
+  --system-blue: #0a84ff;
+  --system-cyan: #64d2ff;
+  --system-purple: #bf5af2;
+  --system-orange: #ff9f0a;
+
+  --radius-control: 0.75rem;
+  --radius-panel: 1rem;
+  --radius-large: 1.25rem;
+  --shadow-panel: 0 8px 28px rgb(0 0 0 / 0.2);
+  --shadow-raised: 0 14px 40px rgb(0 0 0 / 0.28);
+  --page-gutter: clamp(1rem, 4vw, 2rem);
+
+  scrollbar-color: var(--arena-border-strong) var(--arena-bg);
 }
 
 @layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: var(--arena-border);
+  }
+
   html {
     background-color: var(--arena-bg);
     color: var(--arena-text);
     scroll-behavior: smooth;
+    text-size-adjust: 100%;
   }
 
   body {
     min-height: 100dvh;
     background-color: var(--arena-bg);
     color: var(--arena-text);
-    line-height: 1.5;
+    font-family: var(--font-sans);
+    line-height: 1.55;
     overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
     outline: 2px solid var(--arena-brand);
-    outline-offset: 2px;
+    outline-offset: 3px;
   }
 
   ::selection {
-    background-color: #2fd36b;
-    color: #04110a;
+    background-color: rgb(48 209 88 / 0.28);
+    color: var(--arena-text);
   }
 }
 
 @layer components {
   .arena-grid-bg {
-    background-image:
-      linear-gradient(to right, rgb(47 211 107 / 0.04) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(47 211 107 / 0.04) 1px, transparent 1px);
-    background-size: 48px 48px;
+    background-image: radial-gradient(
+      ellipse at top,
+      rgb(255 255 255 / 0.035),
+      transparent 62%
+    );
   }
 
   .arena-panel {
     background-color: var(--arena-surface);
     border: 1px solid var(--arena-border);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-panel);
   }
 
   .arena-panel-interactive {
     background-color: var(--arena-surface);
     border: 1px solid var(--arena-border);
-    transition: border-color 150ms ease-out, background-color 150ms ease-out;
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-panel);
+    transition:
+      border-color 180ms ease,
+      background-color 180ms ease,
+      box-shadow 180ms ease,
+      transform 180ms ease;
   }
 
   .arena-panel-interactive:hover {
     border-color: var(--arena-border-strong);
     background-color: var(--arena-elevated);
+    box-shadow: var(--shadow-raised);
+  }
+
+  .arena-page-gutter {
+    padding-inline: var(--page-gutter);
   }
 }
 
@@ -75,10 +115,318 @@
   html {
     scroll-behavior: auto;
   }
+
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Public and player page refinements sit above utility classes within their scope. */
+.public-page:not(.homepage) h1,
+.player-page h1 {
+  color: var(--arena-text);
+  font-size: clamp(1.9rem, 4vw, 2.8rem);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+  text-transform: none;
+}
+
+.public-page h2,
+.player-page h2 {
+  color: var(--arena-text);
+  font-size: clamp(1.2rem, 2.7vw, 1.65rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  text-transform: none;
+}
+
+.public-page h3,
+.player-page h3 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+
+.public-page .arena-panel,
+.player-page .arena-panel,
+.public-page .arena-panel-interactive,
+.player-page .arena-panel-interactive {
+  border-radius: var(--radius-panel);
+  box-shadow: none;
+}
+
+.public-page .arena-panel-interactive:hover,
+.player-page .arena-panel-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-panel);
+}
+
+.public-page input,
+.public-page select,
+.public-page textarea,
+.player-page input,
+.player-page select,
+.player-page textarea {
+  max-width: 100%;
+  border-radius: var(--radius-control);
+}
+
+.public-page .font-mono,
+.player-page .font-mono {
+  overflow-wrap: anywhere;
+}
+
+.public-page input,
+.public-page select,
+.public-page textarea {
+  min-height: 2.75rem;
+}
+
+.homepage .home-hero {
+  display: grid;
+  min-height: clamp(34rem, 72vh, 48rem);
+  align-items: center;
+  background-color: #09130f;
+}
+
+.homepage .home-hero-image-overlay {
+  background:
+    radial-gradient(ellipse at 14% 82%, rgb(48 209 88 / 0.28), transparent 42%),
+    radial-gradient(ellipse at 72% 32%, rgb(10 132 255 / 0.2), transparent 43%),
+    radial-gradient(ellipse at 88% 76%, rgb(191 90 242 / 0.16), transparent 35%),
+    linear-gradient(90deg, rgb(9 10 11 / 0.78) 0%, rgb(9 10 11 / 0.48) 42%, rgb(9 10 11 / 0.14) 100%),
+    linear-gradient(0deg, rgb(9 10 11 / 0.76) 0%, transparent 27%, transparent 76%, rgb(9 10 11 / 0.2) 100%);
+}
+
+.homepage .home-hero h1 {
+  max-width: 10ch;
+  font-size: clamp(3.8rem, 8.4vw, 7.25rem);
+  font-weight: 650;
+  letter-spacing: -0.075em;
+  line-height: 0.98;
+  text-transform: none;
+}
+
+.homepage .home-hero h1 span {
+  color: var(--arena-brand);
+  background: linear-gradient(95deg, #30d158 5%, #64d2ff 58%, #0a84ff 100%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.homepage > section:nth-of-type(2) > div > div:nth-child(2) p:last-child {
+  color: var(--system-blue);
+}
+
+.homepage > section:nth-of-type(2) > div > div:nth-child(3) p:last-child {
+  color: var(--system-orange);
+}
+
+.homepage > section:nth-of-type(2) > div > div:nth-child(4) p:last-child {
+  color: var(--system-purple);
+}
+
+.homepage .home-hero > div:last-child {
+  padding-block: clamp(4rem, 10vh, 7rem);
+}
+
+.player-page .wallet-balance-strip > div:first-child {
+  border-color: rgb(48 209 88 / 0.28);
+  background-color: rgb(48 209 88 / 0.055);
+}
+
+.player-page .wallet-ledger-mobile {
+  display: none;
+}
+
+.player-page .wallet-ledger-desktop {
+  display: block;
+}
+
+.dashboard-profile-hero h1 {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1023px) {
+  .public-page:not(.homepage) {
+    padding-top: 2rem;
+  }
+
+  .public-page .arena-panel,
+  .player-page .arena-panel {
+    padding: 1rem;
+  }
+
+  .homepage .home-hero {
+    min-height: 36rem;
+  }
+
+  .homepage .home-hero > div:last-child {
+    padding-block: 3.5rem 4rem;
+  }
+
+  .homepage .home-hero h1 {
+    font-size: clamp(3.45rem, 15vw, 5.5rem);
+  }
+
+  .homepage .home-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+
+  .homepage .home-actions a,
+  .homepage .home-actions a button {
+    width: 100%;
+  }
+
+  .player-page .wallet-ledger-mobile {
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .player-page .wallet-ledger-desktop {
+    display: none;
+  }
+
+  .player-page .team-action-row {
+    align-items: stretch;
+  }
+
+  .player-page .team-action-row > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .dashboard-profile-hero {
+    align-items: flex-start;
+  }
+
+  .dashboard-profile-hero > div:first-child {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .dashboard-profile-hero > div:first-child > div:first-child {
+    flex-wrap: wrap;
+  }
+}
+
+/* Admin-specific presentation: no selectors outside the protected admin routes. */
+.admin-page {
+  min-width: 0;
+  width: 100%;
+}
+
+.admin-page h1 {
+  color: var(--arena-text);
+  font-size: clamp(1.85rem, 3.4vw, 2.55rem);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+  text-transform: none;
+}
+
+.admin-page h2 {
+  color: var(--arena-text);
+  font-size: clamp(1.15rem, 2vw, 1.5rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.22;
+  text-transform: none;
+}
+
+.admin-page h3 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+
+.admin-page .arena-panel,
+.admin-page .arena-panel-interactive {
+  border-radius: var(--radius-panel);
+  box-shadow: none;
+}
+
+.admin-page .arena-panel-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-panel);
+}
+
+.admin-page input,
+.admin-page select,
+.admin-page textarea {
+  max-width: 100%;
+  min-height: 2.75rem;
+  border-radius: var(--radius-control);
+}
+
+.admin-page button {
+  min-height: 2.75rem;
+}
+
+.admin-page table {
+  border-collapse: collapse;
+}
+
+.admin-page .overflow-x-auto {
+  overscroll-behavior-x: contain;
+}
+
+.admin-page .admin-kpi-card > p:last-child {
+  margin-top: 0.65rem;
+  font-size: clamp(1.45rem, 2.4vw, 1.9rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.admin-page .admin-kpi-card {
+  background-color: rgb(20 21 23 / 0.86);
+}
+
+.admin-page .admin-kpi-card:nth-child(5),
+.admin-page .admin-kpi-card:nth-child(9) {
+  border-color: rgb(48 209 88 / 0.22);
+}
+
+.admin-page .admin-user-coins-list {
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+
+.admin-page .font-mono {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1023px) {
+  .admin-page .arena-panel {
+    padding: 1rem;
+  }
+
+  .admin-page .admin-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .admin-page .admin-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-page .admin-kpi-card {
+    padding: 1rem;
+  }
+
+  .admin-page button {
+    max-width: 100%;
+    white-space: normal;
   }
 }
