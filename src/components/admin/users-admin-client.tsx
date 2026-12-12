@@ -116,7 +116,7 @@ export function UsersAdminClient({
       <section className="admin-users-list arena-panel rounded p-5">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="font-display text-xl font-semibold tracking-tight">User accounts</h2>
+            <h2 className="font-display text-2xl font-bold uppercase">User accounts</h2>
             <p className="mt-1 text-sm text-arena-muted">{filteredUsers.length} of {users.length} accounts</p>
           </div>
           <Input
@@ -147,10 +147,10 @@ export function UsersAdminClient({
                     {u.pubg_player_name || u.full_name || u.username}
                   </p>
                   <p className="font-mono text-arena-muted">@{u.username}</p>
-                  <p className="mt-0.5 max-w-72 truncate text-xs text-arena-subtle">
+                  <p className="mt-0.5 max-w-72 truncate text-xs text-arena-muted">
                     {u.teamNames.length ? `Teams · ${u.teamNames.join(", ")}` : "No team roster"}
                   </p>
-                  <p className="mt-0.5 break-all font-mono text-[10px] text-arena-subtle">ID · {u.id}</p>
+                  <p className="mt-0.5 break-all font-mono text-[10px] text-arena-muted">ID · {u.id}</p>
                 </td>
                 <td className="px-3 py-2.5 font-mono text-arena-muted">
                   {u.pubg_uid ?? "Not set"}
@@ -206,13 +206,13 @@ export function UsersAdminClient({
 
         <ul className="grid gap-3 lg:hidden">
           {filteredUsers.map((u) => (
-            <li key={`mobile-${u.id}`} className="rounded-panel border border-arena-border bg-arena-bg p-4">
+            <li key={`mobile-${u.id}`} className="rounded border border-arena-border bg-arena-bg p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="break-words font-semibold text-arena-text">{u.pubg_player_name || u.full_name || u.username}</p>
                   <p className="text-sm text-arena-muted">@{u.username}</p>
-                  <p className="mt-1 text-xs text-arena-subtle">Teams · {u.teamNames.length ? u.teamNames.join(", ") : "None"}</p>
-                  <p className="mt-1 break-all font-mono text-[10px] text-arena-subtle">{u.id}</p>
+                  <p className="mt-1 text-xs text-arena-muted">Teams · {u.teamNames.length ? u.teamNames.join(", ") : "None"}</p>
+                  <p className="mt-1 break-all font-mono text-[10px] text-arena-muted">{u.id}</p>
                 </div>
                 <Badge tone={u.role === "player" ? "neutral" : "brand"}>{u.role}</Badge>
               </div>

@@ -18,7 +18,7 @@ export default async function AdminLogsPage() {
     .limit(100);
 
   return (
-    <div className="admin-page space-y-8">
+    <div className="space-y-8">
       <div>
         <h1 className="font-display text-3xl font-black uppercase tracking-tight">
           Admin Activity Logs &amp; Authenticator Devices
@@ -31,7 +31,7 @@ export default async function AdminLogsPage() {
       <MfaManageClient />
 
       <section className="arena-panel rounded p-5">
-        <h2 className="mb-3 font-display text-xl font-semibold tracking-tight">
+        <h2 className="mb-3 font-display text-2xl font-bold uppercase">
           Admin activity audit logs
         </h2>
         <div className="hidden overflow-x-auto lg:block">
@@ -66,7 +66,7 @@ export default async function AdminLogsPage() {
         </div>
         <ul className="grid gap-3 lg:hidden">
           {(logs ?? []).map((log) => (
-            <li key={`mobile-${log.id}`} className="rounded-panel border border-arena-border bg-arena-bg p-4">
+            <li key={`mobile-${log.id}`} className="rounded border border-arena-border bg-arena-bg p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="font-mono text-sm font-semibold text-brand">{log.action}</p>
                 <time className="text-xs text-arena-muted">{formatDatePkt(log.created_at)}</time>
@@ -74,7 +74,7 @@ export default async function AdminLogsPage() {
               <p className="mt-2 text-sm text-arena-muted">Target · {log.target_type}</p>
               <details className="mt-3 border-t border-arena-border pt-3">
                 <summary className="cursor-pointer text-sm text-arena-muted">View event metadata</summary>
-                <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-control bg-arena-surface p-3 font-mono text-xs text-arena-text">{JSON.stringify(log.metadata, null, 2)}</pre>
+                <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded bg-arena-surface p-3 font-mono text-xs text-arena-text">{JSON.stringify(log.metadata, null, 2)}</pre>
               </details>
             </li>
           ))}

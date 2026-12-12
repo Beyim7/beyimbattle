@@ -35,7 +35,7 @@ export default async function AdminReportsPage() {
   const netRevenue = Math.max(0, entriesTotal - refundsTotal - prizesTotal);
 
   return (
-    <div className="admin-page space-y-8">
+    <div className="space-y-8">
       <div>
         <h1 className="font-display text-3xl font-black uppercase tracking-tight">
           Financial &amp; Tournament Reports
@@ -73,7 +73,7 @@ export default async function AdminReportsPage() {
       </section>
 
       <section className="arena-panel rounded p-5">
-        <h2 className="mb-3 font-display text-xl font-semibold tracking-tight">
+        <h2 className="mb-3 font-display text-2xl font-bold uppercase">
           Tournament fill &amp; prize report
         </h2>
         <div className="hidden overflow-x-auto lg:block">
@@ -114,7 +114,7 @@ export default async function AdminReportsPage() {
         </div>
         <ul className="grid gap-3 lg:hidden">
           {(tournaments ?? []).map((t) => (
-            <li key={`mobile-${t.id}`} className="rounded-panel border border-arena-border bg-arena-bg p-4">
+            <li key={`mobile-${t.id}`} className="rounded border border-arena-border bg-arena-bg p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="break-words font-medium text-arena-text">{t.title}</p>

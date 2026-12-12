@@ -22,7 +22,7 @@ export default async function AdminLeaderboardPage() {
   ]);
 
   return (
-    <div className="admin-page space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="font-display text-3xl font-black uppercase tracking-tight">
           Leaderboard Management
