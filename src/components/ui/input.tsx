@@ -1,18 +1,14 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
+const fieldClassName =
+  "w-full min-h-11 rounded-control border border-arena-border bg-arena-surface px-3.5 py-2.5 text-base text-arena-text shadow-sm outline-none transition-colors placeholder:text-arena-subtle hover:border-arena-borderStrong focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/25 aria-[invalid=true]:border-red-400/70 aria-[invalid=true]:focus-visible:ring-red-400/25 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm";
+
 export const Input = React.forwardRef<
   HTMLInputElement,
   React.InputHTMLAttributes<HTMLInputElement>
 >(({ className, ...props }, ref) => (
-  <input
-    ref={ref}
-    className={cn(
-      "w-full min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text placeholder:text-arena-muted/60 transition-colors focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
-      className
-    )}
-    {...props}
-  />
+  <input ref={ref} className={cn(fieldClassName, className)} {...props} />
 ));
 Input.displayName = "Input";
 
@@ -23,7 +19,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      "w-full rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text placeholder:text-arena-muted/60 transition-colors focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+      "min-h-28 w-full resize-y rounded-control border border-arena-border bg-arena-surface px-3.5 py-3 text-base text-arena-text shadow-sm outline-none transition-colors placeholder:text-arena-subtle hover:border-arena-borderStrong focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/25 aria-[invalid=true]:border-red-400/70 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm",
       className
     )}
     {...props}
@@ -38,7 +34,8 @@ export const Select = React.forwardRef<
   <select
     ref={ref}
     className={cn(
-      "w-full min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text transition-colors focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+      fieldClassName,
+      "cursor-pointer",
       className
     )}
     {...props}
@@ -54,7 +51,7 @@ export function Label({
 }: React.LabelHTMLAttributes<HTMLLabelElement>) {
   return (
     <label
-      className={cn("block text-xs font-semibold uppercase tracking-wider text-arena-muted mb-1.5", className)}
+      className={cn("mb-1.5 block text-sm font-medium text-arena-muted", className)}
       {...props}
     />
   );

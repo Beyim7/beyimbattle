@@ -79,7 +79,7 @@ export default async function DashboardTeamsPage() {
   }));
 
   return (
-    <div className="space-y-6">
+    <div className="player-page space-y-6">
       <div>
         <h1 className="font-display text-3xl font-black uppercase tracking-tight">
           Team Management

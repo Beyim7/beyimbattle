@@ -18,7 +18,7 @@ export default async function AdminLogsPage() {
     .limit(100);
 
   return (
-    <div className="space-y-8">
+    <div className="admin-page space-y-8">
       <div>
         <h1 className="font-display text-3xl font-black uppercase tracking-tight">
           Admin Activity Logs &amp; Authenticator Devices
@@ -30,11 +30,12 @@ export default async function AdminLogsPage() {
 
       <MfaManageClient />
 
-      <section className="arena-panel overflow-x-auto rounded p-5">
-        <h2 className="mb-3 font-display text-2xl font-bold uppercase">
-          Admin Activity Audit Logs
+      <section className="arena-panel rounded p-5">
+        <h2 className="mb-3 font-display text-xl font-semibold tracking-tight">
+          Admin activity audit logs
         </h2>
-        <table className="w-full text-left text-xs">
+        <div className="hidden overflow-x-auto lg:block">
+        <table className="min-w-[760px] w-full text-left text-sm">
           <thead className="border-b border-arena-border uppercase tracking-wider text-arena-muted">
             <tr>
               <th scope="col" className="px-3 py-2.5">Timestamp</th>
@@ -62,6 +63,23 @@ export default async function AdminLogsPage() {
             ))}
           </tbody>
         </table>
+        </div>
+        <ul className="grid gap-3 lg:hidden">
+          {(logs ?? []).map((log) => (
+            <li key={`mobile-${log.id}`} className="rounded-panel border border-arena-border bg-arena-bg p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="font-mono text-sm font-semibold text-brand">{log.action}</p>
+                <time className="text-xs text-arena-muted">{formatDatePkt(log.created_at)}</time>
+              </div>
+              <p className="mt-2 text-sm text-arena-muted">Target · {log.target_type}</p>
+              <details className="mt-3 border-t border-arena-border pt-3">
+                <summary className="cursor-pointer text-sm text-arena-muted">View event metadata</summary>
+                <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-control bg-arena-surface p-3 font-mono text-xs text-arena-text">{JSON.stringify(log.metadata, null, 2)}</pre>
+              </details>
+            </li>
+          ))}
+          {(logs ?? []).length === 0 && <li className="py-6 text-center text-sm text-arena-muted">No audit events recorded.</li>}
+        </ul>
       </section>
     </div>
   );

@@ -51,7 +51,7 @@ export default async function LeaderboardPage({
   );
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <main className="public-page mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="mb-8">
         <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">
           ● Verified Standings
@@ -130,8 +130,9 @@ export default async function LeaderboardPage({
           </p>
         </div>
       ) : (
-        <div className="arena-panel overflow-x-auto rounded">
-          <table className="w-full text-left text-sm">
+        <>
+        <div className="leaderboard-table arena-panel hidden overflow-x-auto rounded lg:block">
+          <table className="min-w-[980px] w-full text-left text-sm">
             <caption className="sr-only">Verified PUBG Mobile tournament leaderboard</caption>
             <thead className="border-b border-arena-border text-[11px] uppercase tracking-wider text-arena-muted">
               <tr>
@@ -213,6 +214,42 @@ export default async function LeaderboardPage({
             </tbody>
           </table>
         </div>
+        <div className="space-y-3 lg:hidden">
+          {entries.map((row, idx) => {
+            const tour = row.tournaments as unknown as { title: string; slug: string } | null;
+            const achievements = Array.isArray(row.achievements)
+              ? (row.achievements as string[])
+              : [];
+            return (
+              <article key={`mobile-${row.id}`} className="arena-panel p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-arena-subtle">Rank #{idx + 1}</p>
+                    <h2 className="mt-1 truncate font-semibold text-arena-text">{row.display_name}</h2>
+                    <p className="mt-1 text-xs text-arena-muted">
+                      {row.mode.toUpperCase()} · {row.season}
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-right font-mono text-lg font-semibold text-brand">
+                    {row.total_points}<span className="ml-1 text-xs font-normal text-arena-muted">pts</span>
+                  </p>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-arena-border pt-3 text-sm">
+                  <p><span className="text-arena-muted">Tournament</span><br />{tour ? <Link className="text-arena-text hover:text-brand" href={`/tournaments/${tour.slug}`}>{tour.title}</Link> : "—"}</p>
+                  <p><span className="text-arena-muted">Matches / wins</span><br /><span className="font-mono">{row.matches_played} / {row.wins}</span></p>
+                  <p><span className="text-arena-muted">Kills</span><br /><span className="font-mono">{row.kills}</span></p>
+                  <p><span className="text-arena-muted">Placement points</span><br /><span className="font-mono">{row.placement_points}</span></p>
+                </div>
+                {achievements.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {achievements.map((item, i) => <Badge key={i} tone="brand">{String(item)}</Badge>)}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+        </>
       )}
     </main>
   );

@@ -28,7 +28,7 @@ export default async function AdminNotificationsPage() {
   const userMap = new Map((users ?? []).map((u) => [u.id, u.username]));
 
   return (
-    <div className="space-y-6">
+    <div className="admin-page space-y-6">
       <div>
         <h1 className="font-display text-3xl font-black uppercase tracking-tight">
           Announcements &amp; Support
