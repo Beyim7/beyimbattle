@@ -154,7 +154,7 @@ export function RegistrationsAdminClient({
                 <p className="mt-0.5 break-words font-medium text-arena-text">
                   {r.teamName ?? r.player?.pubg_player_name ?? `@${r.player?.username}`}
                 </p>
-                <p className="mt-0.5 break-all font-mono text-xs text-arena-subtle">
+                <p className="mt-0.5 break-all font-mono text-xs text-arena-muted">
                   @{r.player?.username} · UID {r.player?.pubg_uid ?? "Not set"}
                 </p>
               </div>

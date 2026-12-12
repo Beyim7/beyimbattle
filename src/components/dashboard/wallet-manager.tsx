@@ -445,15 +445,15 @@ export function WalletManager({
       <section className="wallet-ledger-mobile" aria-label="Transaction history">
         <h3 className="font-display text-lg font-semibold tracking-tight">Transaction history</h3>
         {transactions.length === 0 ? (
-          <p className="rounded-panel border border-arena-border bg-arena-surface p-4 text-sm text-arena-muted">No ledger entries recorded yet.</p>
+          <p className="rounded border border-arena-border bg-arena-surface p-4 text-sm text-arena-muted">No ledger entries recorded yet.</p>
         ) : (
           transactions.map((tx) => (
-            <article key={`mobile-${tx.id}`} className="rounded-panel border border-arena-border bg-arena-surface p-4">
+            <article key={`mobile-${tx.id}`} className="rounded border border-arena-border bg-arena-surface p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-medium text-arena-text">{tx.transaction_type.replace("_", " ")}</p>
                   <p className="mt-1 break-words text-sm text-arena-muted">{tx.description}</p>
-                  <p className="mt-2 text-xs text-arena-subtle">{formatDatePkt(tx.created_at)}</p>
+                  <p className="mt-2 text-xs text-arena-muted">{formatDatePkt(tx.created_at)}</p>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-mono font-semibold text-brand">{formatPkr(tx.amount)}</p>

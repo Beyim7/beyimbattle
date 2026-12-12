@@ -43,7 +43,7 @@ export function UserCoinsTable({ users }: { users: UserCoinRow[] }) {
     <section className="admin-user-coins-list arena-panel rounded p-5" aria-labelledby="user-coins-list-title">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 id="user-coins-list-title" className="font-display text-xl font-semibold tracking-tight">
+          <h2 id="user-coins-list-title" className="font-display text-2xl font-bold uppercase">
             All user wallets
           </h2>
           <p className="mt-1 text-sm text-arena-muted">
@@ -57,7 +57,7 @@ export function UserCoinsTable({ users }: { users: UserCoinRow[] }) {
 
       <label className="relative mb-4 block">
         <span className="sr-only">Find a user by name, PUBG name, or account ID</span>
-        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-arena-subtle" />
+        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-arena-muted" />
         <Input
           value={query}
           onChange={(event) => {
@@ -71,7 +71,7 @@ export function UserCoinsTable({ users }: { users: UserCoinRow[] }) {
       </label>
 
       {filteredUsers.length === 0 ? (
-        <p className="rounded-control border border-dashed border-arena-border px-4 py-8 text-center text-sm text-arena-muted">
+        <p className="rounded border border-dashed border-arena-border px-4 py-8 text-center text-sm text-arena-muted">
           {users.length === 0 ? "No user profiles found." : "No accounts match that search."}
         </p>
       ) : (
@@ -96,7 +96,7 @@ export function UserCoinsTable({ users }: { users: UserCoinRow[] }) {
                         {user.full_name || user.username || "Unnamed user"}
                         {user.username && user.full_name && <span className="ml-2 text-arena-muted">@{user.username}</span>}
                       </p>
-                      <p className="mt-0.5 break-all font-mono text-xs text-arena-subtle">{user.id}</p>
+                      <p className="mt-0.5 break-all font-mono text-xs text-arena-muted">{user.id}</p>
                     </td>
                     <td className="px-3 py-3 text-arena-muted">{user.pubg_player_name || "Not set"}</td>
                     <td className="px-3 py-3 text-right font-mono font-semibold text-arena-text">{formatCoins(user.balance)}</td>
@@ -110,14 +110,14 @@ export function UserCoinsTable({ users }: { users: UserCoinRow[] }) {
 
           <ul className="grid gap-3 lg:hidden">
             {pageUsers.map((user) => (
-              <li key={user.id} className="rounded-panel border border-arena-border bg-arena-bg p-4">
+              <li key={user.id} className="rounded border border-arena-border bg-arena-bg p-4">
                 <div className="flex min-w-0 items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-medium text-arena-text">
                       {user.full_name || user.username || "Unnamed user"}
                     </p>
                     {user.username && <p className="text-sm text-arena-muted">@{user.username}</p>}
-                    <p className="mt-1 break-all font-mono text-[11px] text-arena-subtle">Account · {user.id}</p>
+                    <p className="mt-1 break-all font-mono text-[11px] text-arena-muted">Account · {user.id}</p>
                     <p className="mt-2 text-sm text-arena-muted">PUBG · {user.pubg_player_name || "Not set"}</p>
                   </div>
                   <div className="shrink-0 text-right">
@@ -148,7 +148,7 @@ export function UserCoinsTable({ users }: { users: UserCoinRow[] }) {
                 onClick={() => setPage(currentPage - 1)}
                 disabled={currentPage <= 1}
                 aria-label="Previous page"
-                className="min-h-11 rounded-control border border-arena-border bg-arena-surface px-4 text-sm font-medium text-arena-text transition-colors hover:border-brand/50 hover:bg-arena-elevated disabled:cursor-not-allowed disabled:opacity-45"
+                className="min-h-11 rounded border border-arena-border bg-arena-surface px-4 text-sm font-medium text-arena-text transition-colors hover:border-brand/50 hover:bg-arena-elevated disabled:cursor-not-allowed disabled:opacity-45"
               >
                 Previous
               </button>
@@ -160,7 +160,7 @@ export function UserCoinsTable({ users }: { users: UserCoinRow[] }) {
                 onClick={() => setPage(currentPage + 1)}
                 disabled={currentPage >= pageCount}
                 aria-label="Next page"
-                className="min-h-11 rounded-control border border-arena-border bg-arena-surface px-4 text-sm font-medium text-arena-text transition-colors hover:border-brand/50 hover:bg-arena-elevated disabled:cursor-not-allowed disabled:opacity-45"
+                className="min-h-11 rounded border border-arena-border bg-arena-surface px-4 text-sm font-medium text-arena-text transition-colors hover:border-brand/50 hover:bg-arena-elevated disabled:cursor-not-allowed disabled:opacity-45"
               >
                 Next
               </button>

@@ -1,5 +1,5 @@
 import { requireAdminContext } from "@/lib/auth";
-import { AdminMobileNav, AdminNav } from "@/components/admin/admin-nav";
+import { AdminNav } from "@/components/admin/admin-nav";
 import { Badge } from "@/components/ui/badge";
 
 export default async function AdminProtectedLayout({
@@ -11,8 +11,8 @@ export default async function AdminProtectedLayout({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="grid gap-6 lg:grid-cols-[240px_1fr] lg:gap-8">
-        <aside className="hidden space-y-4 lg:block">
+      <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
+        <aside className="space-y-4">
           <div className="arena-panel rounded p-4">
             <div className="flex items-center justify-between gap-2">
               <p className="font-mono text-[11px] uppercase tracking-widest text-brand">
@@ -33,7 +33,6 @@ export default async function AdminProtectedLayout({
 
         <div className="min-w-0">{children}</div>
       </div>
-      <AdminMobileNav />
     </div>
   );
 }

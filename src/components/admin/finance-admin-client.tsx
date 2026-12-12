@@ -371,7 +371,7 @@ export function FinanceAdminClient({
 
       {/* Full Wallet Ledger */}
       <section className="admin-ledger-section arena-panel rounded p-5">
-        <h2 className="mb-3 font-display text-xl font-semibold tracking-tight">
+        <h2 className="mb-3 font-display text-2xl font-bold uppercase">
           Immutable wallet ledger
         </h2>
         <div className="hidden overflow-x-auto lg:block">
@@ -414,13 +414,13 @@ export function FinanceAdminClient({
         </div>
         <ul className="grid gap-3 lg:hidden">
           {transactions.map((t) => (
-            <li key={`mobile-${t.id}`} className="rounded-panel border border-arena-border bg-arena-bg p-4">
+            <li key={`mobile-${t.id}`} className="rounded border border-arena-border bg-arena-bg p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-medium text-arena-text">@{t.username}</p>
                   <p className="mt-0.5 text-xs text-arena-muted">{t.transaction_type.replaceAll("_", " ")}</p>
                   <p className="mt-2 break-words text-sm text-arena-muted">{t.description}</p>
-                  <p className="mt-2 text-xs text-arena-subtle">{formatDatePkt(t.created_at)}</p>
+                  <p className="mt-2 text-xs text-arena-muted">{formatDatePkt(t.created_at)}</p>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-mono font-semibold text-brand">{formatPkr(t.amount)}</p>

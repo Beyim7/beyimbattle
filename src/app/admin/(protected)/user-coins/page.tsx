@@ -77,7 +77,7 @@ export default async function AdminUserCoinsPage() {
   const totalAvailable = totalCoins - totalReserved;
 
   return (
-    <div className="admin-page space-y-6">
+    <div className="space-y-6">
       <header>
         <h1 className="font-display text-3xl font-black uppercase tracking-tight">
           User Coins
