@@ -154,7 +154,7 @@ export function WalletManager({
   return (
     <div className="space-y-6">
       {/* Wallet Balances */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="wallet-balance-strip grid gap-4 sm:grid-cols-3">
         <div className="arena-panel rounded p-5">
           <p className="text-[11px] font-bold uppercase tracking-wider text-arena-muted">
             Available Balance
@@ -441,8 +441,35 @@ export function WalletManager({
         </section>
       </div>
 
+      {/* Compact transaction cards for narrow screens */}
+      <section className="wallet-ledger-mobile" aria-label="Transaction history">
+        <h3 className="font-display text-lg font-semibold tracking-tight">Transaction history</h3>
+        {transactions.length === 0 ? (
+          <p className="rounded-panel border border-arena-border bg-arena-surface p-4 text-sm text-arena-muted">No ledger entries recorded yet.</p>
+        ) : (
+          transactions.map((tx) => (
+            <article key={`mobile-${tx.id}`} className="rounded-panel border border-arena-border bg-arena-surface p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-medium text-arena-text">{tx.transaction_type.replace("_", " ")}</p>
+                  <p className="mt-1 break-words text-sm text-arena-muted">{tx.description}</p>
+                  <p className="mt-2 text-xs text-arena-subtle">{formatDatePkt(tx.created_at)}</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="font-mono font-semibold text-brand">{formatPkr(tx.amount)}</p>
+                  <Badge tone={statusToTone(tx.status)}>{tx.status}</Badge>
+                </div>
+              </div>
+              <p className="mt-3 border-t border-arena-border pt-2 text-xs text-arena-muted">
+                Balance after · <span className="font-mono text-arena-text">{formatPkr(tx.balance_after)}</span>
+              </p>
+            </article>
+          ))
+        )}
+      </section>
+
       {/* Immutable Ledger */}
-      <section className="arena-panel overflow-x-auto rounded p-5">
+      <section className="wallet-ledger-desktop arena-panel overflow-x-auto rounded p-5">
         <h3 className="mb-3 font-display text-xl font-bold uppercase">
           Transaction Ledger
         </h3>

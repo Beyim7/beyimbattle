@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getViewerContext } from "@/lib/auth";
 import { Navbar, type NavbarViewer } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { PublicMobileNav } from "@/components/layout/public-mobile-nav";
 
 export const metadata: Metadata = {
   title: {
@@ -15,8 +16,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#050806",
-  colorScheme: "dark",
+  themeColor: "#F5F5F7",
+  colorScheme: "light",
 };
 
 export default async function RootLayout({
@@ -56,12 +57,13 @@ export default async function RootLayout({
 
   return (
     <html lang="en" className="dark">
-      <body className="flex min-h-dvh flex-col bg-arena-bg font-sans text-arena-text antialiased">
+      <body className="flex min-h-dvh flex-col bg-arena-bg pb-[calc(5rem+env(safe-area-inset-bottom))] font-sans text-arena-text antialiased lg:pb-0">
         <Navbar viewer={navViewer} />
         <div id="main-content" className="flex-1">
           {children}
         </div>
         <Footer />
+        <PublicMobileNav viewer={navViewer} />
       </body>
     </html>
   );

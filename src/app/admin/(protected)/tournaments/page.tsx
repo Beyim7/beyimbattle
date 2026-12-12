@@ -48,7 +48,7 @@ export default async function AdminTournamentsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="admin-page space-y-6">
       <div>
         <h1 className="font-display text-3xl font-black uppercase tracking-tight">
           Tournament Management
