@@ -78,7 +78,7 @@ export default async function HomePage() {
   );
 
   return (
-    <main>
+    <main className="public-page homepage">
       {platformSettings?.featured_announcement && (
         <div className="border-b border-brand/30 bg-brand/10 px-4 py-2 text-center text-xs font-semibold text-brand">
           {platformSettings.featured_announcement}
@@ -86,17 +86,16 @@ export default async function HomePage() {
       )}
 
       {/* CINEMATIC HERO */}
-      <section className="relative isolate overflow-hidden border-b border-arena-border bg-arena-bg">
+      <section className="home-hero relative isolate overflow-hidden border-b border-arena-border bg-arena-bg">
         <div className="absolute inset-0 -z-10">
           <Image
             src="/images/hero-arena.jpg"
             alt=""
             fill
             priority
-            className="object-cover object-center opacity-45"
+            className="object-cover object-center opacity-75"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-arena-bg via-arena-bg/85 to-arena-bg/35" />
-          <div className="absolute inset-0 bg-gradient-to-t from-arena-bg via-transparent to-arena-bg/50" />
+          <div className="home-hero-image-overlay absolute inset-0" />
         </div>
 
         <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8 lg:py-28">
@@ -122,7 +121,7 @@ export default async function HomePage() {
               <span>ISLAMABAD, PAKISTAN</span>
             </div>
 
-            <div className="mt-8 flex flex-wrap gap-4">
+            <div className="home-actions mt-8 flex flex-wrap gap-4">
               <Link href="/tournaments">
                 <Button variant="primary" size="lg">
                   Find a Tournament <ArrowRight className="h-4 w-4" />
@@ -403,8 +402,9 @@ export default async function HomePage() {
                 Verified match points and top squads will appear here after the first lobby finishes.
               </div>
             ) : (
-              <div className="arena-panel overflow-x-auto rounded">
-                <table className="w-full text-left text-sm">
+              <>
+              <div className="arena-panel hidden overflow-x-auto rounded lg:block">
+                <table className="min-w-[560px] w-full text-left text-sm">
                   <thead className="border-b border-arena-border text-[11px] uppercase tracking-wider text-arena-muted">
                     <tr>
                       <th scope="col" className="px-4 py-3">#</th>
@@ -437,6 +437,21 @@ export default async function HomePage() {
                   </tbody>
                 </table>
               </div>
+              <div className="space-y-2 lg:hidden">
+                {topLeaderboard.map((row, idx) => (
+                  <div key={`mobile-${row.id}`} className="arena-panel flex items-center justify-between gap-3 p-3">
+                    <div className="min-w-0">
+                      <p className="text-xs text-arena-subtle">#{idx + 1} · {row.mode.toUpperCase()}</p>
+                      <p className="truncate text-sm font-medium text-arena-text">{row.display_name}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="font-mono text-sm font-semibold text-brand">{row.total_points} pts</p>
+                      <p className="text-xs text-arena-muted">{row.kills} kills</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              </>
             )}
           </div>
         </div>
