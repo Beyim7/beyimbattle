@@ -222,7 +222,7 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
               <div className="flex items-center gap-3.5">
                 <div className="grid h-14 w-14 shrink-0 place-items-center rounded-xl border border-brand/20 bg-[#050806] p-2">
                   <Image
-                    src="/brand/beyim-battle-logo-dark.png"
+                    src="/brand/beyim-battle-logo-v2.png"
                     alt="BEYIM BATTLE logo"
                     width={44}
                     height={44}
