@@ -89,12 +89,21 @@ export function LoginForm({
     setError("");
     setLoading(true);
     try {
+      // The Google chooser selects the provider identity; clear any previous
+      // Supabase browser session so it cannot remain the active app identity.
+      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+      if (signOutError) {
+        setError(signOutError.message);
+        return;
+      }
+
       const siteUrl =
         process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
           redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+          queryParams: { prompt: "select_account" },
         },
       });
       if (oauthError) {

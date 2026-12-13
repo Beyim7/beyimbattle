@@ -15,11 +15,26 @@ export async function GET(request: Request) {
 
   if (code) {
     const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data: exchangedSession, error } =
+      await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
       const {
         data: { user },
+        error: userError,
       } = await supabase.auth.getUser();
+
+      // The PKCE code exchange is authoritative. Fail closed if the active
+      // cookie session does not match the user returned for that code instead
+      // of continuing under a stale browser identity.
+      if (
+        userError ||
+        !user ||
+        !exchangedSession.user ||
+        user.id !== exchangedSession.user.id
+      ) {
+        await supabase.auth.signOut({ scope: "local" });
+        return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
+      }
 
       if (user) {
         const { data: profile } = await supabase

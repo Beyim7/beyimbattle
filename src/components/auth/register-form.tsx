@@ -73,12 +73,21 @@ export function RegisterForm() {
     setError("");
     setLoading(true);
     try {
+      // Match the login flow: request a fresh Google account choice and ensure
+      // any existing Supabase session cannot override the newly chosen user.
+      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+      if (signOutError) {
+        setError(signOutError.message);
+        return;
+      }
+
       const siteUrl =
         process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
           redirectTo: `${siteUrl}/auth/callback?next=/dashboard`,
+          queryParams: { prompt: "select_account" },
         },
       });
       if (oauthError) {
