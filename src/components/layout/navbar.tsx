@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, X, Bell, Shield, LogOut, Wallet } from "lucide-react";
+import { Menu, X, Bell, Shield, LogOut, Wallet, Download } from "lucide-react";
+import { useInstallApp } from "@/components/pwa/install-app-provider";
 import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { cn, formatPkr } from "@/lib/utils";
@@ -30,6 +31,7 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const { isInstalled, openInstallPrompt } = useInstallApp();
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -168,6 +170,20 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
                 {item.label}
               </Link>
             ))}
+
+            {!isInstalled && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  openInstallPrompt();
+                }}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-brand/40 bg-brand/10 px-3 py-3 text-sm font-black uppercase tracking-[0.12em] text-brand transition-colors hover:bg-brand/15"
+              >
+                <Download className="h-4 w-4" />
+                Install App
+              </button>
+            )}
 
             <div className="my-2 border-t border-arena-border" />
 

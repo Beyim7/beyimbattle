@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getViewerContext } from "@/lib/auth";
 import { Navbar, type NavbarViewer } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { InstallAppProvider } from "@/components/pwa/install-app-provider";
 
 export const metadata: Metadata = {
   title: {
@@ -12,6 +13,13 @@ export const metadata: Metadata = {
   },
   description:
     "Find your lobby. Bring your squad. Earn your place. Competitive PUBG Mobile tournaments in Pakistan with PKR prize pools.",
+  manifest: "/manifest.webmanifest",
+  applicationName: "BEYIM BATTLE",
+  appleWebApp: {
+    capable: true,
+    title: "BEYIM BATTLE",
+    statusBarStyle: "black-translucent",
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", type: "image/x-icon", sizes: "any" },
@@ -68,11 +76,13 @@ export default async function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className="flex min-h-dvh flex-col bg-arena-bg font-sans text-arena-text antialiased">
-        <Navbar viewer={navViewer} />
-        <div id="main-content" className="flex-1">
-          {children}
-        </div>
-        <Footer />
+        <InstallAppProvider>
+          <Navbar viewer={navViewer} />
+          <div id="main-content" className="flex-1">
+            {children}
+          </div>
+          <Footer />
+        </InstallAppProvider>
       </body>
     </html>
   );
