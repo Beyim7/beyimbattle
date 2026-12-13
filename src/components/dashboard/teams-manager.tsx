@@ -214,7 +214,7 @@ export function TeamsManager({
   return (
     <div className="space-y-6">
       {error && (
-        <div role="alert" className="rounded border border-red-500/40 bg-red-950/50 px-4 py-3 text-xs text-red-200">
+        <div role="alert" className="rounded border border-arena-borderStrong bg-arena-elevated px-4 py-3 text-xs text-arena-text">
           {error}
         </div>
       )}
@@ -391,7 +391,7 @@ export function TeamsManager({
                             {m.profile?.pubg_uid ? (
                               <span className="text-brand">{m.profile.pubg_uid}</span>
                             ) : (
-                              <span className="text-amber-300">Not set</span>
+                              <span className="text-arena-muted">Not set</span>
                             )}
                           </p>
                         </div>

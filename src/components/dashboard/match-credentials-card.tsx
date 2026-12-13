@@ -78,7 +78,7 @@ export function MatchCredentialsCard({ match, result }: Props) {
       </p>
 
       {error && (
-        <p role="alert" className="mt-2 text-xs text-red-300">
+        <p role="alert" className="mt-2 text-xs text-arena-text">
           {error}
         </p>
       )}
@@ -95,7 +95,7 @@ export function MatchCredentialsCard({ match, result }: Props) {
             </p>
           </div>
         ) : creds.released ? (
-          <p className="mt-3 text-xs text-amber-300">
+          <p className="mt-3 text-xs text-arena-muted">
             Room credentials have not been entered by admins yet. Check again shortly.
           </p>
         ) : (

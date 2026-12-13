@@ -10,19 +10,19 @@ const config: Config = {
     extend: {
       colors: {
         brand: {
-          DEFAULT: "#2fd36b",
-          bright: "#3ef07e",
-          dim: "#188844",
-          dark: "#04110a",
+          DEFAULT: "rgb(var(--arena-brand-rgb) / <alpha-value>)",
+          bright: "rgb(var(--arena-brand-bright-rgb) / <alpha-value>)",
+          dim: "rgb(var(--arena-brand-dim-rgb) / <alpha-value>)",
+          dark: "var(--arena-brand-dark)",
         },
         arena: {
-          bg: "#050806",
-          surface: "#0b120d",
-          elevated: "#101a13",
-          border: "#16301f",
-          borderStrong: "#1f472d",
-          text: "#f4f7f4",
-          muted: "#8ea093",
+          bg: "rgb(var(--arena-bg-rgb) / <alpha-value>)",
+          surface: "rgb(var(--arena-surface-rgb) / <alpha-value>)",
+          elevated: "rgb(var(--arena-elevated-rgb) / <alpha-value>)",
+          border: "rgb(var(--arena-border-rgb) / <alpha-value>)",
+          borderStrong: "rgb(var(--arena-border-strong-rgb) / <alpha-value>)",
+          text: "rgb(var(--arena-text-rgb) / <alpha-value>)",
+          muted: "rgb(var(--arena-muted-rgb) / <alpha-value>)",
         },
       },
       fontFamily: {

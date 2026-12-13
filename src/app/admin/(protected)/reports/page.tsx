@@ -60,7 +60,7 @@ export default async function AdminReportsPage() {
         </div>
         <div className="arena-panel rounded p-5">
           <p className="text-[11px] font-bold uppercase text-arena-muted">Refunds Issued</p>
-          <p className="mt-1 font-display text-3xl font-black text-amber-300">{formatPkr(refundsTotal)}</p>
+          <p className="mt-1 font-display text-3xl font-black text-brand">{formatPkr(refundsTotal)}</p>
         </div>
         <div className="arena-panel rounded p-5">
           <p className="text-[11px] font-bold uppercase text-arena-muted">Prizes Distributed</p>

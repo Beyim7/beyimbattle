@@ -7,20 +7,51 @@
   --font-display: "Bahnschrift", "DIN Alternate", "Arial Narrow", system-ui, sans-serif;
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+
+  /* BEYIM BATTLE brand palette */
   --arena-bg: #050806;
-  --arena-surface: #0b120d;
-  --arena-elevated: #101a13;
-  --arena-border: #16301f;
-  --arena-border-strong: #1f472d;
-  --arena-brand: #2fd36b;
-  --arena-brand-bright: #3ef07e;
-  --arena-brand-dark: #04110a;
-  --arena-text: #f4f7f4;
-  --arena-muted: #8ea093;
-  scrollbar-color: #214a2f #050806;
+  --arena-bg-rgb: 5 8 6;
+  --arena-surface: #0B120D;
+  --arena-surface-rgb: 11 18 13;
+  --arena-elevated: #111812;
+  --arena-elevated-rgb: 17 24 18;
+  --arena-border: #1c2a1d;
+  --arena-border-rgb: 28 42 29;
+  --arena-border-strong: #33472c;
+  --arena-border-strong-rgb: 51 71 44;
+  --arena-brand: #A3FF12;
+  --arena-brand-rgb: 163 255 18;
+  --arena-brand-bright: #b7ff49;
+  --arena-brand-bright-rgb: 183 255 73;
+  --arena-brand-dim: #83cf0e;
+  --arena-brand-dim-rgb: 131 207 14;
+  --arena-brand-dark: #0B120D;
+  --arena-text: #F4F7F4;
+  --arena-text-rgb: 244 247 244;
+  --arena-muted: #8EA093;
+  --arena-muted-rgb: 142 160 147;
+
+  scrollbar-color: var(--arena-border-strong) var(--arena-bg);
 }
 
 @layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: var(--arena-border);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--arena-muted);
+    opacity: 0.7;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--arena-brand);
+  }
+
   html {
     background-color: var(--arena-bg);
     color: var(--arena-text);
@@ -41,16 +72,16 @@
   }
 
   ::selection {
-    background-color: #2fd36b;
-    color: #04110a;
+    background-color: var(--arena-brand);
+    color: var(--arena-brand-dark);
   }
 }
 
 @layer components {
   .arena-grid-bg {
     background-image:
-      linear-gradient(to right, rgb(47 211 107 / 0.04) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(47 211 107 / 0.04) 1px, transparent 1px);
+      linear-gradient(to right, rgb(var(--arena-brand-rgb) / 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(var(--arena-brand-rgb) / 0.035) 1px, transparent 1px);
     background-size: 48px 48px;
   }
 

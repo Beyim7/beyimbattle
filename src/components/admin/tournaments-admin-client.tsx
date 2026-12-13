@@ -231,7 +231,7 @@ export function TournamentsAdminClient({
   return (
     <div className="space-y-8">
       {error && (
-        <div role="alert" className="rounded border border-red-500/40 bg-red-950/50 px-4 py-3 text-xs text-red-200">
+        <div role="alert" className="rounded border border-arena-borderStrong bg-arena-elevated px-4 py-3 text-xs text-arena-text">
           {error}
         </div>
       )}

@@ -160,7 +160,7 @@ export function JoinTournamentPanel({
       </div>
 
       {error && (
-        <div role="alert" className="mt-4 rounded border border-red-500/40 bg-red-950/50 px-3 py-2 text-xs text-red-200">
+        <div role="alert" className="mt-4 rounded border border-arena-borderStrong bg-arena-elevated px-3 py-2 text-xs text-arena-text">
           {error}
         </div>
       )}
@@ -208,12 +208,12 @@ export function JoinTournamentPanel({
             Registration is currently closed for this tournament.
           </p>
         ) : tournament.slotsRemaining < requiredRosterSize ? (
-          <p className="rounded border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-200">
+          <p className="rounded border border-arena-borderStrong bg-arena-elevated p-3 text-xs text-arena-muted">
             Not enough slots remaining for a {tournament.tournament_type} entry.
           </p>
         ) : tournament.entry_fee > walletBalance ? (
           <div className="space-y-3">
-            <p className="rounded border border-amber-500/30 bg-amber-950/30 p-3 text-xs text-amber-200">
+            <p className="rounded border border-arena-borderStrong bg-arena-elevated p-3 text-xs text-arena-muted">
               Insufficient wallet balance. Deposit at least{" "}
               {formatPkr(tournament.entry_fee - walletBalance)} to enter.
             </p>
@@ -225,7 +225,7 @@ export function JoinTournamentPanel({
           </div>
         ) : tournament.tournament_type === "solo" && !hasPubgUid ? (
           <div className="space-y-3">
-            <p className="rounded border border-amber-500/30 bg-amber-950/30 p-3 text-xs text-amber-200">
+            <p className="rounded border border-arena-borderStrong bg-arena-elevated p-3 text-xs text-arena-muted">
               Add your PUBG Mobile Character ID (UID) in your profile settings before entering.
             </p>
             <Link href="/dashboard/settings" className="block">
@@ -236,7 +236,7 @@ export function JoinTournamentPanel({
           </div>
         ) : tournament.tournament_type !== "solo" && readyTeams.length === 0 ? (
           <div className="space-y-3">
-            <p className="rounded border border-amber-500/30 bg-amber-950/30 p-3 text-xs text-amber-200">
+            <p className="rounded border border-arena-borderStrong bg-arena-elevated p-3 text-xs text-arena-muted">
               You need a team where you are captain with exactly{" "}
               <strong>{requiredRosterSize}</strong> players (all having a PUBG UID set).
             </p>

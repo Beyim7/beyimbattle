@@ -77,7 +77,7 @@ export default async function DashboardOverviewPage({
   return (
     <div className="space-y-6">
       {params.error === "unauthorized" && (
-        <div role="alert" className="rounded border border-red-500/40 bg-red-950/50 px-4 py-3 text-xs text-red-200">
+        <div role="alert" className="rounded border border-arena-borderStrong bg-arena-elevated px-4 py-3 text-xs text-arena-text">
           Administrative access is restricted to authorized administrators.
         </div>
       )}
@@ -102,7 +102,7 @@ export default async function DashboardOverviewPage({
               <h1 className="font-display text-3xl font-black uppercase tracking-tight">
                 {viewer.profile.pubg_player_name || viewer.profile.username}
               </h1>
-              <Badge tone={viewer.profile.pubg_uid ? "brand" : "amber"}>
+              <Badge tone={viewer.profile.pubg_uid ? "brand" : "neutral"}>
                 {viewer.profile.pubg_uid ? "UID Linked" : "Set PUBG UID"}
               </Badge>
             </div>
