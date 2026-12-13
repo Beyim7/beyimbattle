@@ -181,7 +181,7 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-brand/40 bg-brand/10 px-3 py-3 text-sm font-black uppercase tracking-[0.12em] text-brand transition-colors hover:bg-brand/15"
               >
                 <Download className="h-4 w-4" />
-                Install App
+                INSTALL APP
               </button>
             )}
 

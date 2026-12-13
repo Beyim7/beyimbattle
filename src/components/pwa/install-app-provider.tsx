@@ -271,7 +271,7 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
                     onClick={() => closePrompt(true)}
                     type="button"
                   >
-                    Maybe Later
+                    MAYBE LATER
                   </button>
                 </div>
               </>

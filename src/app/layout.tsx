@@ -22,10 +22,10 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/icons/favicon-v2.ico", type: "image/x-icon", sizes: "any" },
-      { url: "/icons/favicon-v2-16.png", type: "image/png", sizes: "16x16" },
-      { url: "/icons/favicon-v2-32.png", type: "image/png", sizes: "32x32" },
-      { url: "/icons/favicon-v2-48.png", type: "image/png", sizes: "48x48" },
+      { url: "/icons/favicon-v1.ico", type: "image/x-icon", sizes: "any" },
+      { url: "/icons/favicon-v1-16.png", type: "image/png", sizes: "16x16" },
+      { url: "/icons/favicon-v1-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/icons/favicon-v1-48.png", type: "image/png", sizes: "48x48" },
     ],
     apple: [
       { url: "/apple-touch-icon-v2.png", type: "image/png", sizes: "180x180" },
