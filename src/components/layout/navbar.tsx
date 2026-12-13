@@ -31,7 +31,7 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const { isInstalled, openInstallPrompt } = useInstallApp();
+  const { isInstalled, installApp } = useInstallApp();
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -176,7 +176,7 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
                 type="button"
                 onClick={() => {
                   setMobileOpen(false);
-                  openInstallPrompt();
+                  void installApp();
                 }}
                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-brand/40 bg-brand/10 px-3 py-3 text-sm font-black uppercase tracking-[0.12em] text-brand transition-colors hover:bg-brand/15"
               >

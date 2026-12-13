@@ -22,11 +22,21 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 type InstallPlatform = "android" | "ios-safari" | "unsupported";
-type InstallStep = "offer" | "ios-help" | "android-help" | "unsupported-help";
+type InstallStep =
+  | "offer"
+  | "ios-help"
+  | "android-unavailable"
+  | "unsupported-help";
 
 interface InstallAppContextValue {
   isInstalled: boolean;
-  openInstallPrompt: () => void;
+  installApp: () => void;
+}
+
+declare global {
+  interface Window {
+    __beyimDeferredInstallPrompt?: BeforeInstallPromptEvent | null;
+  }
 }
 
 const InstallAppContext = createContext<InstallAppContextValue | null>(null);
@@ -90,65 +100,84 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [step, setStep] = useState<InstallStep>("offer");
   const [isInstalling, setIsInstalling] = useState(false);
+  const [installIssue, setInstallIssue] = useState<
+    "event-unavailable" | "prompt-failed" | null
+  >(null);
+  const [serviceWorkerStatus, setServiceWorkerStatus] = useState<
+    "checking" | "registered" | "unavailable" | "failed"
+  >("checking");
 
   useEffect(() => {
     const currentPlatform = getInstallPlatform();
     const isMobileLayout = window.matchMedia("(max-width: 767px)").matches;
-    const installed = isStandaloneApp();
+    const displayMode = window.matchMedia("(display-mode: standalone)");
 
     setPlatform(currentPlatform);
-    setIsInstalled(installed);
+    setIsInstalled(isStandaloneApp());
+
+    if (window.__beyimDeferredInstallPrompt) {
+      deferredPrompt.current = window.__beyimDeferredInstallPrompt;
+    }
 
     if ("serviceWorker" in navigator && window.isSecureContext) {
-      void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
-        // Installation remains available in browsers that block service workers.
-      });
+      void navigator.serviceWorker
+        .register("/sw.js", { scope: "/" })
+        .then(() => setServiceWorkerStatus("registered"))
+        .catch(() => setServiceWorkerStatus("failed"));
+    } else {
+      setServiceWorkerStatus("unavailable");
     }
+
+    const onBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      const installEvent = event as BeforeInstallPromptEvent;
+      deferredPrompt.current = installEvent;
+      window.__beyimDeferredInstallPrompt = installEvent;
+      setInstallIssue(null);
+    };
+    const onAppInstalled = () => {
+      deferredPrompt.current = null;
+      window.__beyimDeferredInstallPrompt = null;
+      setIsInstalled(true);
+      setIsOpen(false);
+    };
+    const syncInstalledState = () => {
+      if (isStandaloneApp()) {
+        setIsInstalled(true);
+        setIsOpen(false);
+      }
+    };
+
+    window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
+    window.addEventListener("appinstalled", onAppInstalled);
+    window.addEventListener("pageshow", syncInstalledState);
+    displayMode.addEventListener("change", syncInstalledState);
+    document.addEventListener("visibilitychange", syncInstalledState);
 
     const isAuthenticationFlow =
       /^\/(login|register|forgot-password|reset-password|onboarding)(\/|$)/.test(
         window.location.pathname
       );
+    const shouldOfferInstall =
+      isMobileLayout &&
+      !isStandaloneApp() &&
+      currentPlatform !== "unsupported" &&
+      !isAuthenticationFlow &&
+      !readDismissal();
 
-    if (
-      installed ||
-      !isMobileLayout ||
-      currentPlatform === "unsupported" ||
-      isAuthenticationFlow
-    ) {
-      return;
-    }
-
-    const dismissed = readDismissal();
-    const onBeforeInstallPrompt = (event: Event) => {
-      event.preventDefault();
-      deferredPrompt.current = event as BeforeInstallPromptEvent;
-    };
-    const onAppInstalled = () => {
-      deferredPrompt.current = null;
-      setIsInstalled(true);
-      setIsOpen(false);
-    };
-
-    window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
-    window.addEventListener("appinstalled", onAppInstalled);
-
-    const autoOpenTimer = dismissed
-      ? undefined
-      : window.setTimeout(() => setIsOpen(true), 900);
+    const autoOpenTimer = shouldOfferInstall
+      ? window.setTimeout(() => setIsOpen(true), 900)
+      : undefined;
 
     return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
       window.removeEventListener("appinstalled", onAppInstalled);
+      window.removeEventListener("pageshow", syncInstalledState);
+      displayMode.removeEventListener("change", syncInstalledState);
+      document.removeEventListener("visibilitychange", syncInstalledState);
       if (autoOpenTimer !== undefined) window.clearTimeout(autoOpenTimer);
     };
   }, []);
-
-  const openInstallPrompt = useCallback(() => {
-    if (isInstalled) return;
-    setStep("offer");
-    setIsOpen(true);
-  }, [isInstalled]);
 
   const closePrompt = useCallback((remember = true, duration?: number) => {
     if (remember) rememberDismissal(duration);
@@ -158,27 +187,39 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const installApp = useCallback(async () => {
+    if (isInstalled) return;
+
     if (platform === "ios-safari") {
+      setInstallIssue(null);
       setStep("ios-help");
+      setIsOpen(true);
       return;
     }
 
     if (platform !== "android") {
       setStep("unsupported-help");
+      setIsOpen(true);
       return;
     }
 
-    const installPrompt = deferredPrompt.current;
+    const installPrompt =
+      deferredPrompt.current ?? window.__beyimDeferredInstallPrompt ?? null;
     if (!installPrompt) {
-      setStep("android-help");
+      setInstallIssue("event-unavailable");
+      setStep("android-unavailable");
+      setIsOpen(true);
       return;
     }
 
     deferredPrompt.current = null;
+    window.__beyimDeferredInstallPrompt = null;
+    setInstallIssue(null);
     setIsInstalling(true);
 
     try {
-      await installPrompt.prompt();
+      // Call prompt() synchronously from this user gesture; do not await other work first.
+      const promptResult = installPrompt.prompt();
+      await promptResult;
       const choice = await installPrompt.userChoice;
       if (choice.outcome === "accepted") {
         setIsInstalled(true);
@@ -187,11 +228,13 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
         closePrompt(true, NATIVE_PROMPT_DISMISSAL_MS);
       }
     } catch {
-      setStep("android-help");
+      setInstallIssue("prompt-failed");
+      setStep("android-unavailable");
+      setIsOpen(true);
     } finally {
       setIsInstalling(false);
     }
-  }, [closePrompt, platform]);
+  }, [closePrompt, isInstalled, platform]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -203,7 +246,7 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
   }, [closePrompt, isOpen]);
 
   return (
-    <InstallAppContext.Provider value={{ isInstalled, openInstallPrompt }}>
+    <InstallAppContext.Provider value={{ isInstalled, installApp }}>
       {children}
       {isOpen && !isInstalled && (
         <div
@@ -306,22 +349,41 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
               </div>
             )}
 
-            {step === "android-help" && (
+            {step === "android-unavailable" && (
               <div className="space-y-4">
                 <p className="text-sm leading-6 text-[#8EA093]">
-                  Your browser hasn&apos;t opened an install prompt yet. Use its menu to install:
+                  {installIssue === "prompt-failed"
+                    ? "The browser rejected the native installation request. No installation was started."
+                    : !window.isSecureContext
+                      ? "A secure HTTPS context is required for web app installation. This page is not currently in a secure context."
+                      : serviceWorkerStatus === "failed"
+                        ? "The browser could not register this app’s service worker, which may prevent installation eligibility."
+                        : serviceWorkerStatus === "unavailable"
+                          ? "This browser context does not support secure service workers, which may prevent installation eligibility."
+                          : "This browser has not provided its native installation event for this page, so a direct install prompt is not currently available."}
                 </p>
                 <div className="rounded-xl border border-white/10 bg-[#050806] p-4 text-sm leading-6 text-[#F4F7F4]">
-                  Open the browser menu <span className="font-bold text-brand">⋮</span>, then choose
-                  <span className="font-semibold"> Install app</span> or
-                  <span className="font-semibold"> Add to Home screen</span>.
+                  <p>
+                    Browser install-event status: <span className="font-semibold">{installIssue === "prompt-failed" ? "received, but prompt failed" : "not received"}</span>.
+                    Service worker: <span className="font-semibold">{serviceWorkerStatus}</span>.
+                  </p>
+                  <p className="mt-2 text-[#8EA093]">
+                    If the native event is missing, the browser does not expose its specific eligibility decision. The app cannot open a native prompt until the browser sends that event. Confirm you are using a supported Android browser and BEYIM BATTLE is not already installed, then try again.
+                  </p>
                 </div>
                 <button
                   className="min-h-11 w-full rounded-lg bg-[#A3FF12] px-4 py-3 text-sm font-black tracking-[0.12em] text-[#050806] hover:bg-[#b7ff49]"
-                  onClick={() => closePrompt(true)}
+                  onClick={() => void installApp()}
                   type="button"
                 >
-                  GOT IT
+                  TRY AGAIN
+                </button>
+                <button
+                  className="min-h-10 w-full rounded-lg px-4 py-2 text-sm font-semibold text-[#8EA093] hover:bg-white/5 hover:text-[#F4F7F4]"
+                  onClick={() => closePrompt(false)}
+                  type="button"
+                >
+                  CLOSE
                 </button>
               </div>
             )}

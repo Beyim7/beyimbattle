@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import "./globals.css";
 import { createClient } from "@/lib/supabase/server";
 import { getViewerContext } from "@/lib/auth";
@@ -76,6 +77,12 @@ export default async function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className="flex min-h-dvh flex-col bg-arena-bg font-sans text-arena-text antialiased">
+        <Script id="beyim-beforeinstallprompt-capture" strategy="beforeInteractive">
+          {`window.addEventListener("beforeinstallprompt", (event) => {
+            event.preventDefault();
+            window.__beyimDeferredInstallPrompt = event;
+          });`}
+        </Script>
         <InstallAppProvider>
           <Navbar viewer={navViewer} />
           <div id="main-content" className="flex-1">
