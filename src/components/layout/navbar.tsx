@@ -207,7 +207,7 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
                   type="button"
                   onClick={handleSignOut}
                   disabled={signingOut}
-                  className="mt-1 rounded border border-arena-border px-3 py-2 text-left text-sm font-semibold text-red-300"
+                  className="mt-1 rounded border border-arena-border px-3 py-2 text-left text-sm font-semibold text-arena-muted hover:text-brand"
                 >
                   Sign out
                 </button>

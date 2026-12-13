@@ -123,7 +123,7 @@ export function MfaManageClient() {
       </div>
 
       {error && (
-        <div role="alert" className="rounded border border-red-500/40 bg-red-950/50 px-3 py-2 text-xs text-red-200">
+        <div role="alert" className="rounded border border-arena-borderStrong bg-arena-elevated px-3 py-2 text-xs text-arena-text">
           {error}
         </div>
       )}
@@ -176,7 +176,7 @@ export function MfaManageClient() {
       ) : (
         <form onSubmit={confirmBackupEnroll} className="space-y-3 border-t border-arena-border pt-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={enrollData.qr} alt="Backup TOTP QR Code" className="h-36 w-36 rounded bg-white p-2" />
+          <img src={enrollData.qr} alt="Backup TOTP QR Code" className="h-36 w-36 rounded bg-arena-text p-2" />
           <p className="font-mono text-xs text-brand">Secret: {enrollData.secret}</p>
           <div className="flex flex-wrap items-end gap-3">
             <div>

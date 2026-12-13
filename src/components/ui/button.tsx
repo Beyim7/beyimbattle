@@ -11,7 +11,7 @@ const buttonVariants = cva(
         secondary:
           "bg-arena-surface text-arena-text border border-arena-borderStrong hover:bg-arena-elevated hover:border-brand/60",
         ghost: "text-arena-muted hover:text-arena-text hover:bg-arena-elevated",
-        danger: "bg-red-950/70 text-red-300 border border-red-700/60 hover:bg-red-900/80",
+        danger: "bg-arena-elevated text-arena-muted border border-arena-borderStrong hover:border-brand/50 hover:bg-brand/5 hover:text-brand",
       },
       size: {
         sm: "min-h-9 px-3 py-1.5 text-xs rounded",

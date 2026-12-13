@@ -120,7 +120,7 @@ function SummaryCard({
 
 function LoadError() {
   return (
-    <div className="arena-panel rounded border border-red-500/30 p-5 text-sm text-red-300">
+    <div className="arena-panel rounded border border-arena-borderStrong p-5 text-sm text-arena-text">
       User coin balances could not be loaded. Please try again later.
     </div>
   );

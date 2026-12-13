@@ -103,7 +103,7 @@ export function RegisterForm() {
       {error && (
         <div
           role="alert"
-          className="rounded border border-red-500/40 bg-red-950/50 px-3 py-2 text-xs text-red-200"
+          className="rounded border border-arena-borderStrong bg-arena-elevated px-3 py-2 text-xs text-arena-text"
         >
           {error}
         </div>

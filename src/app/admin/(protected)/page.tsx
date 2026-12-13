@@ -81,7 +81,7 @@ export default async function AdminOverviewPage() {
             <p
               className={`mt-1 font-display text-3xl font-black ${
                 kpi.warn
-                  ? "text-amber-300"
+                  ? "text-arena-muted"
                   : kpi.highlight
                     ? "text-brand"
                     : "text-arena-text"

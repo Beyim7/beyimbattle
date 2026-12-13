@@ -175,14 +175,14 @@ export function WalletManager({
           <p className="text-[11px] font-bold uppercase tracking-wider text-arena-muted">
             Reserved (Withdrawals)
           </p>
-          <p className="mt-1 font-display text-3xl font-black text-amber-300">
+          <p className="mt-1 font-display text-3xl font-black text-arena-muted">
             {formatPkr(reservedBalance)}
           </p>
         </div>
       </div>
 
       {error && (
-        <div role="alert" className="rounded border border-red-500/40 bg-red-950/50 px-4 py-3 text-xs text-red-200">
+        <div role="alert" className="rounded border border-arena-borderStrong bg-arena-elevated px-4 py-3 text-xs text-arena-text">
           {error}
         </div>
       )}
@@ -204,7 +204,7 @@ export function WalletManager({
           </p>
 
           {!paymentConfig.deposits_enabled ? (
-            <p className="mt-4 rounded border border-amber-500/30 bg-amber-950/30 p-3 text-xs text-amber-200">
+            <p className="mt-4 rounded border border-arena-borderStrong bg-arena-elevated p-3 text-xs text-arena-muted">
               Manual deposits are currently disabled or receiving accounts have not been configured by administrators yet.
             </p>
           ) : (
@@ -218,7 +218,7 @@ export function WalletManager({
                       <p className="font-mono">Number: <strong>{paymentConfig.easypaisa_account}</strong></p>
                     </>
                   ) : (
-                    <p className="text-amber-300">Easypaisa account not configured. Try JazzCash.</p>
+                    <p className="text-arena-muted">Easypaisa account not configured. Try JazzCash.</p>
                   )
                 ) : paymentConfig.jazzcash_account ? (
                   <>
@@ -227,7 +227,7 @@ export function WalletManager({
                     <p className="font-mono">Number: <strong>{paymentConfig.jazzcash_account}</strong></p>
                   </>
                 ) : (
-                  <p className="text-amber-300">JazzCash account not configured. Try Easypaisa.</p>
+                  <p className="text-arena-muted">JazzCash account not configured. Try Easypaisa.</p>
                 )}
                 <p className="pt-1 text-arena-muted">
                   Limits: {formatPkr(paymentConfig.min_deposit)} – {formatPkr(paymentConfig.max_deposit)}
@@ -312,7 +312,7 @@ export function WalletManager({
           </p>
 
           {!paymentConfig.withdrawals_enabled ? (
-            <p className="mt-4 rounded border border-amber-500/30 bg-amber-950/30 p-3 text-xs text-amber-200">
+            <p className="mt-4 rounded border border-arena-borderStrong bg-arena-elevated p-3 text-xs text-arena-muted">
               Withdrawals are currently paused by administrators.
             </p>
           ) : (
@@ -396,7 +396,7 @@ export function WalletManager({
                       Ref: {d.transaction_reference} · {formatDatePkt(d.created_at)}
                     </p>
                     {d.admin_note && (
-                      <p className="text-amber-300">Note: {d.admin_note}</p>
+                      <p className="text-arena-muted">Note: {d.admin_note}</p>
                     )}
                   </div>
                   <Badge tone={statusToTone(d.status)}>{d.status}</Badge>
@@ -430,7 +430,7 @@ export function WalletManager({
                       </p>
                     )}
                     {w.admin_note && (
-                      <p className="text-amber-300">Note: {w.admin_note}</p>
+                      <p className="text-arena-muted">Note: {w.admin_note}</p>
                     )}
                   </div>
                   <Badge tone={statusToTone(w.status)}>{w.status}</Badge>

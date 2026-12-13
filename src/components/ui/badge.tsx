@@ -1,13 +1,10 @@
 import { cn } from "@/lib/utils";
 
-type Tone = "brand" | "neutral" | "amber" | "red" | "blue";
+type Tone = "brand" | "neutral";
 
 const toneClasses: Record<Tone, string> = {
   brand: "border-brand/50 bg-brand/10 text-brand",
   neutral: "border-arena-borderStrong bg-arena-elevated text-arena-muted",
-  amber: "border-amber-500/40 bg-amber-500/10 text-amber-300",
-  red: "border-red-500/40 bg-red-500/10 text-red-300",
-  blue: "border-sky-500/40 bg-sky-500/10 text-sky-300",
 };
 
 export function Badge({
@@ -46,12 +43,12 @@ export function statusToTone(status: string): Tone {
     case "published":
     case "scheduled":
     case "in_progress":
-      return "amber";
+      return "neutral";
     case "cancelled":
     case "rejected":
     case "failed":
     case "closed":
-      return "red";
+      return "neutral";
     default:
       return "neutral";
   }

@@ -117,7 +117,7 @@ export function SettingsAdminClient({
   return (
     <div className="space-y-8">
       {error && (
-        <div role="alert" className="rounded border border-red-500/40 bg-red-950/50 px-4 py-3 text-xs text-red-200">
+        <div role="alert" className="rounded border border-arena-borderStrong bg-arena-elevated px-4 py-3 text-xs text-arena-text">
           {error}
         </div>
       )}
@@ -215,7 +215,7 @@ export function SettingsAdminClient({
         </div>
 
         {!isSuperAdmin && (
-          <p className="rounded border border-amber-500/30 bg-amber-950/30 p-3 text-xs text-amber-200">
+          <p className="rounded border border-arena-borderStrong bg-arena-elevated p-3 text-xs text-arena-muted">
             Only a Super Admin with AAL2 clearance can modify platform-wide website settings.
           </p>
         )}
