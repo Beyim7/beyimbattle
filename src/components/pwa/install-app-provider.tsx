@@ -73,6 +73,14 @@ function getInstallPlatform(): InstallPlatform {
   return "unsupported";
 }
 
+function openCurrentPageInChrome() {
+  const currentUrl = new URL(window.location.href);
+  const chromeIntent =
+    `intent://${currentUrl.host}${currentUrl.pathname}${currentUrl.search}` +
+    "#Intent;scheme=https;package=com.android.chrome;end";
+  window.location.assign(chromeIntent);
+}
+
 function readDismissal() {
   try {
     const dismissedUntil = Number(localStorage.getItem(DISMISSED_UNTIL_KEY));
@@ -368,9 +376,16 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
                     Service worker: <span className="font-semibold">{serviceWorkerStatus}</span>.
                   </p>
                   <p className="mt-2 text-[#8EA093]">
-                    If the native event is missing, the browser does not expose its specific eligibility decision. The app cannot open a native prompt until the browser sends that event. Confirm you are using a supported Android browser and BEYIM BATTLE is not already installed, then try again.
+                    If the native event is missing, the browser does not expose its specific eligibility decision. Embedded browser tabs can also suppress installation events. The app cannot open a native prompt until the browser sends that event; try the full Chrome browser or retry once BEYIM BATTLE is eligible.
                   </p>
                 </div>
+                <button
+                  className="min-h-11 w-full rounded-lg border border-brand/40 bg-brand/10 px-4 py-3 text-sm font-black tracking-[0.12em] text-brand hover:bg-brand/15"
+                  onClick={openCurrentPageInChrome}
+                  type="button"
+                >
+                  OPEN IN CHROME
+                </button>
                 <button
                   className="min-h-11 w-full rounded-lg bg-[#A3FF12] px-4 py-3 text-sm font-black tracking-[0.12em] text-[#050806] hover:bg-[#b7ff49]"
                   onClick={() => void installApp()}
