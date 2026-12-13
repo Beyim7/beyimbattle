@@ -89,12 +89,21 @@ export function LoginForm({
     setError("");
     setLoading(true);
     try {
-      const siteUrl =
-        process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+      // The Google chooser selects the provider identity; clear any previous
+      // Supabase browser session so it cannot remain the active app identity.
+      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+      if (signOutError) {
+        setError(signOutError.message);
+        return;
+      }
+
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+          // Keep the callback on this origin so Android Chrome sends the
+          // cookie-backed PKCE verifier created for this OAuth attempt.
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+          queryParams: { prompt: "select_account" },
         },
       });
       if (oauthError) {

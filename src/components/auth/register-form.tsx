@@ -73,12 +73,21 @@ export function RegisterForm() {
     setError("");
     setLoading(true);
     try {
-      const siteUrl =
-        process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+      // Match the login flow: request a fresh Google account choice and ensure
+      // any existing Supabase session cannot override the newly chosen user.
+      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+      if (signOutError) {
+        setError(signOutError.message);
+        return;
+      }
+
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${siteUrl}/auth/callback?next=/dashboard`,
+          // Return to the initiating host so the browser can send its PKCE
+          // verifier cookie back to the callback after Google's redirect.
+          redirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+          queryParams: { prompt: "select_account" },
         },
       });
       if (oauthError) {
