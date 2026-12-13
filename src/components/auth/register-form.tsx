@@ -81,12 +81,12 @@ export function RegisterForm() {
         return;
       }
 
-      const siteUrl =
-        process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${siteUrl}/auth/callback?next=/dashboard`,
+          // Return to the initiating host so the browser can send its PKCE
+          // verifier cookie back to the callback after Google's redirect.
+          redirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
           queryParams: { prompt: "select_account" },
         },
       });

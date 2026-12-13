@@ -97,12 +97,12 @@ export function LoginForm({
         return;
       }
 
-      const siteUrl =
-        process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+          // Keep the callback on this origin so Android Chrome sends the
+          // cookie-backed PKCE verifier created for this OAuth attempt.
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
           queryParams: { prompt: "select_account" },
         },
       });
