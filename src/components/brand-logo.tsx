@@ -14,7 +14,7 @@ export function BrandLogo({
   const content = (
     <span className={cn("inline-flex items-center gap-3 select-none", className)}>
       <Image
-        src="/brand/beyim-battle-logo-v2.png"
+        src="/brand/beyim-battle-logo-transparent.png"
         alt=""
         width={44}
         height={44}
