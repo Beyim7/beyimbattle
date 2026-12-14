@@ -19,6 +19,7 @@ export interface NavbarViewer {
 }
 
 const PUBLIC_LINKS = [
+  { href: "/dashboard", label: "Player Hub" },
   { href: "/tournaments", label: "Tournaments" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/halal", label: "Halal" },
