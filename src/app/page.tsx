@@ -118,8 +118,6 @@ export default async function HomePage() {
 
             <div className="mt-4 flex flex-wrap items-center gap-3 font-mono text-xs font-bold uppercase tracking-[0.25em] text-arena-muted">
               <span>SOLO · DUO · SQUAD</span>
-              <span className="text-brand">•</span>
-              <span>ISLAMABAD, PAKISTAN</span>
             </div>
 
             <div className="mt-8 flex flex-wrap gap-4">
