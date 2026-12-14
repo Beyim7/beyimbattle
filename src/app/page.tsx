@@ -117,7 +117,9 @@ export default async function HomePage() {
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-3 font-mono text-xs font-bold uppercase tracking-[0.25em] text-arena-muted">
-              <span>SOLO · DUO · SQUAD</span>
+              <span>
+                SOLO <span className="text-brand">·</span> DUO <span className="text-brand">·</span> SQUAD
+              </span>
             </div>
 
             <div className="mt-8 flex flex-wrap gap-4">
