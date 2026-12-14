@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Calendar, Coins, MapPin, Shield, Trophy, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -337,12 +336,9 @@ export default async function TournamentDetailsPage({
                           {p.team_name}
                         </span>
                       ) : (
-                        <Link
-                          href={`/players/${p.username}`}
-                          className="font-bold text-arena-text hover:text-brand"
-                        >
+                        <span className="font-bold text-arena-text">
                           {p.pubg_player_name || p.username}
-                        </Link>
+                        </span>
                       )}
                     </div>
                     <Badge tone={statusToTone(p.registration_status)}>

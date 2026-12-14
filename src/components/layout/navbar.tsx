@@ -21,8 +21,8 @@ export interface NavbarViewer {
 const PUBLIC_LINKS = [
   { href: "/tournaments", label: "Tournaments" },
   { href: "/leaderboard", label: "Leaderboard" },
-  { href: "/teams", label: "Teams" },
-  { href: "/players", label: "Players" },
+  { href: "/halal", label: "Halal" },
+  { href: "/coins", label: "Coins" },
   { href: "/rules", label: "Rules" },
 ];
 
