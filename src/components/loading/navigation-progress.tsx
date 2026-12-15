@@ -64,19 +64,22 @@ export function NavigationProgress() {
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       if (!shouldTrackNavigation(event, window.location.href)) return;
-      queueMicrotask(() => {
-        if (!event.defaultPrevented) start();
-      });
+      // Next.js intercepts Link clicks with preventDefault before this microtask runs.
+      // Track the eligible same-origin intent regardless; a changed route key finishes it.
+      queueMicrotask(start);
     };
     const onPopState = () => start();
     const onPageHide = () => finish();
+    const onNavigationError = () => finish();
     document.addEventListener("click", onClick, true);
     window.addEventListener("popstate", onPopState);
     window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("beyim:navigation-error", onNavigationError);
     return () => {
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("popstate", onPopState);
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("beyim:navigation-error", onNavigationError);
       clearTimers();
     };
   }, [clearTimers, finish, start]);

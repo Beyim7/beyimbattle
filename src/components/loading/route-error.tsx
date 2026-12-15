@@ -1,8 +1,13 @@
 "use client";
 
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 
 export function RouteError({ reset, title = "This page couldn't load" }: { reset: () => void; title?: string }) {
+  useEffect(() => {
+    window.dispatchEvent(new Event("beyim:navigation-error"));
+  }, []);
+
   return (
     <section role="alert" className="mx-auto flex min-h-[40vh] max-w-3xl flex-col items-start justify-center gap-4 px-4 py-12">
       <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">B! · Recovery</p>

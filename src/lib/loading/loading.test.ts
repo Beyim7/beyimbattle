@@ -27,8 +27,8 @@ test("submission lock blocks duplicate requests and can be retried after complet
   lock.release();
 });
 
-test("data-heavy route segments declare App Router loading boundaries", () => {
-  const routes = [
+test("route transitions keep the current page instead of replacing it with page-wide skeletons", () => {
+  const routeFallbacks = [
     "src/app/loading.tsx",
     "src/app/tournaments/loading.tsx",
     "src/app/tournaments/[slug]/loading.tsx",
@@ -41,10 +41,25 @@ test("data-heavy route segments declare App Router loading boundaries", () => {
     "src/app/teams/loading.tsx",
     "src/app/coins/loading.tsx",
   ];
-  for (const route of routes) {
-    assert.equal(existsSync(join(process.cwd(), route)), true, `${route} should exist`);
-    assert.match(readFileSync(join(process.cwd(), route), "utf8"), /RouteLoading/);
+  for (const route of routeFallbacks) {
+    assert.equal(existsSync(join(process.cwd(), route)), false, `${route} must not replace the current page during navigation`);
   }
+  for (const boundary of ["src/app/error.tsx", "src/app/dashboard/error.tsx", "src/app/admin/(protected)/error.tsx"]) {
+    assert.equal(existsSync(join(process.cwd(), boundary)), true, `${boundary} should preserve retryable error handling`);
+  }
+});
+
+test("global navigation progress starts for intercepted Next.js Link clicks", () => {
+  const source = readFileSync(join(process.cwd(), "src/components/loading/navigation-progress.tsx"), "utf8");
+  assert.match(source, /queueMicrotask\(start\)/);
+  assert.doesNotMatch(source, /if \(!event\.defaultPrevented\) start\(\)/);
+});
+
+test("navigation progress is indeterminate and respects reduced motion", () => {
+  const styles = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+  assert.match(styles, /animation: beyim-nav-indeterminate/);
+  assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.navigation-progress-bar\.is-loading[\s\S]*?animation: none/);
+  assert.doesNotMatch(styles, /beyim-nav-progress 9s|width: 88%/);
 });
 
 test("shared buttons expose an accessible, duplicate-safe pending state", () => {
@@ -55,11 +70,12 @@ test("shared buttons expose an accessible, duplicate-safe pending state", () => 
 });
 
 
-test("navigation and route fallbacks include bounded recovery paths", () => {
+test("navigation and route errors include bounded recovery paths", () => {
   const nav = readFileSync(join(process.cwd(), "src/components/loading/navigation-progress.tsx"), "utf8");
-  const route = readFileSync(join(process.cwd(), "src/components/loading/route-loading.tsx"), "utf8");
+  const routeError = readFileSync(join(process.cwd(), "src/components/loading/route-error.tsx"), "utf8");
   assert.match(nav, /RECOVERY_TIMEOUT_MS/);
   assert.match(nav, /setTimeout\(finish, RECOVERY_TIMEOUT_MS\)/);
-  assert.match(route, /FALLBACK_RECOVERY_MS/);
-  assert.match(route, /router\.refresh\(\)/);
+  assert.match(nav, /beyim:navigation-error/);
+  assert.match(routeError, /beyim:navigation-error/);
+  assert.match(routeError, /<Button onClick=\{reset\}>Try again<\/Button>/);
 });
