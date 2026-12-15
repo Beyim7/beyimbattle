@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { createSubmissionLock } from "@/lib/loading/submission-lock";
 import { Input, Label } from "@/components/ui/input";
 
@@ -186,16 +187,7 @@ export function LoginForm({
         <div className="flex-grow border-t border-arena-border" />
       </div>
 
-      <Button
-        type="button"
-        variant="secondary"
-        className="w-full"
-        size="lg"
-        onClick={handleGoogleLogin}
-        disabled={loading} loading={loading}
-      >
-        {loading ? "Connecting to Google..." : "Continue with Google"}
-      </Button>
+      <GoogleAuthButton loading={loading} onClick={handleGoogleLogin} />
 
       <p className="text-center text-xs text-arena-muted">
         New to BEYIM Battle Zone?{" "}

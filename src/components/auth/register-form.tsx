@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { usernameSchema } from "@/lib/validations";
 import { Button } from "@/components/ui/button";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { createSubmissionLock } from "@/lib/loading/submission-lock";
 import { Input, Label } from "@/components/ui/input";
 
@@ -195,16 +196,7 @@ export function RegisterForm() {
         <div className="flex-grow border-t border-arena-border" />
       </div>
 
-      <Button
-        type="button"
-        variant="secondary"
-        className="w-full"
-        size="lg"
-        onClick={handleGoogleSignup}
-        disabled={loading} loading={loading}
-      >
-        Sign up with Google
-      </Button>
+      <GoogleAuthButton loading={loading} onClick={handleGoogleSignup} />
 
       <p className="text-center text-xs text-arena-muted">
         Already registered?{" "}
