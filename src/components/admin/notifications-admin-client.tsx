@@ -52,6 +52,8 @@ export function NotificationsAdminClient({
       setMsg("");
       setStatusMsg(`Delivered notification to ${data ?? 0} player(s).`);
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -136,7 +138,7 @@ export function NotificationsAdminClient({
             placeholder="Check-in starts at 8:30 PM PKT..."
           />
         </div>
-        <Button type="submit" variant="primary" disabled={loading}>
+        <Button type="submit" variant="primary" disabled={loading} loading={loading}>
           {loading ? "Sending..." : "Send Notification"}
         </Button>
       </form>

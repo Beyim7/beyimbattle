@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { createSubmissionLock } from "@/lib/loading/submission-lock";
 import { Input, Label, Textarea } from "@/components/ui/input";
 
 export function ContactForm() {
+  const submissionLock = useRef(createSubmissionLock());
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
@@ -17,6 +19,7 @@ export function ContactForm() {
     e.preventDefault();
     setError("");
     setSent(false);
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       const res = await fetch("/api/contact", {
@@ -34,8 +37,11 @@ export function ContactForm() {
       setEmail("");
       setSubject("");
       setMessage("");
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
@@ -104,7 +110,7 @@ export function ContactForm() {
         />
       </div>
 
-      <Button type="submit" variant="primary" size="lg" disabled={loading}>
+      <Button type="submit" variant="primary" size="lg" disabled={loading} loading={loading}>
         {loading ? "Sending..." : "Submit Inquiry"}
       </Button>
     </form>

@@ -95,6 +95,8 @@ export function MatchesAdminClient({
       }
       setMessage("Match scheduled!");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -122,6 +124,8 @@ export function MatchesAdminClient({
       setRoomId("");
       setRoomPassword("");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -142,6 +146,8 @@ export function MatchesAdminClient({
       }
       setMessage(`Assigned ${data ?? 0} confirmed participants to match slots.`);
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -191,6 +197,8 @@ export function MatchesAdminClient({
       );
       setResultsMatch(null);
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -298,7 +306,7 @@ export function MatchesAdminClient({
           </div>
         </div>
 
-        <Button type="submit" variant="primary" disabled={loading || !tournamentId}>
+        <Button type="submit" variant="primary" disabled={loading || !tournamentId} loading={loading}>
           Schedule Match
         </Button>
       </form>
@@ -345,7 +353,7 @@ export function MatchesAdminClient({
             Send in-app notification to confirmed participants
           </label>
           <div>
-            <Button type="submit" variant="primary" disabled={loading}>
+            <Button type="submit" variant="primary" disabled={loading} loading={loading}>
               Save Room Credentials
             </Button>
           </div>
@@ -429,7 +437,7 @@ export function MatchesAdminClient({
                 <Button
                   type="button"
                   variant="primary"
-                  disabled={loading}
+                  disabled={loading} loading={loading}
                   onClick={() => handleSubmitResults(true)}
                 >
                   Verify &amp; Publish to Leaderboard
@@ -437,7 +445,7 @@ export function MatchesAdminClient({
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={loading}
+                  disabled={loading} loading={loading}
                   onClick={() => handleSubmitResults(false)}
                 >
                   Save Draft
@@ -477,7 +485,7 @@ export function MatchesAdminClient({
               <Button
                 size="sm"
                 variant="secondary"
-                disabled={loading}
+                disabled={loading} loading={loading}
                 onClick={() => handleAssignParticipants(m.id)}
               >
                 Assign Slots

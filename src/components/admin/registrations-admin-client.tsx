@@ -48,6 +48,8 @@ export function RegistrationsAdminClient({
       }
       setMessage(`Registration marked ${status}.`);
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -109,7 +111,7 @@ export function RegistrationsAdminClient({
                       <Button
                         size="sm"
                         variant="primary"
-                        disabled={loading}
+                        disabled={loading} loading={loading}
                         onClick={() => setStatus(r.id, "confirmed")}
                       >
                         Approve
@@ -119,7 +121,7 @@ export function RegistrationsAdminClient({
                       <Button
                         size="sm"
                         variant="danger"
-                        disabled={loading}
+                        disabled={loading} loading={loading}
                         onClick={() => setStatus(r.id, "rejected")}
                       >
                         Reject
@@ -129,7 +131,7 @@ export function RegistrationsAdminClient({
                       <Button
                         size="sm"
                         variant="secondary"
-                        disabled={loading}
+                        disabled={loading} loading={loading}
                         onClick={() => setStatus(r.id, "cancelled")}
                       >
                         Cancel
@@ -166,9 +168,9 @@ export function RegistrationsAdminClient({
               <div><dt className="text-xs text-arena-muted">Submitted</dt><dd className="mt-0.5 text-xs text-arena-text">{formatDatePkt(r.registered_at)}</dd></div>
             </dl>
             <div className="mt-3 flex flex-wrap gap-2 border-t border-arena-border pt-3">
-              {r.registration_status !== "confirmed" && <Button size="sm" variant="primary" disabled={loading} onClick={() => setStatus(r.id, "confirmed")}>Approve</Button>}
-              {r.registration_status !== "rejected" && <Button size="sm" variant="danger" disabled={loading} onClick={() => setStatus(r.id, "rejected")}>Reject</Button>}
-              {r.registration_status !== "cancelled" && <Button size="sm" variant="secondary" disabled={loading} onClick={() => setStatus(r.id, "cancelled")}>Cancel</Button>}
+              {r.registration_status !== "confirmed" && <Button size="sm" variant="primary" disabled={loading} loading={loading} onClick={() => setStatus(r.id, "confirmed")}>Approve</Button>}
+              {r.registration_status !== "rejected" && <Button size="sm" variant="danger" disabled={loading} loading={loading} onClick={() => setStatus(r.id, "rejected")}>Reject</Button>}
+              {r.registration_status !== "cancelled" && <Button size="sm" variant="secondary" disabled={loading} loading={loading} onClick={() => setStatus(r.id, "cancelled")}>Cancel</Button>}
             </div>
           </li>
         ))}

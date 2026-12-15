@@ -55,6 +55,7 @@ export function TournamentsAdminClient({
   const [rules, setRules] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
   const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [bannerUploadStatus, setBannerUploadStatus] = useState<"idle" | "uploading" | "uploaded" | "failed" | "complete">("idle");
   const [prizeText, setPrizeText] = useState("1st Place:5000\n2nd Place:3000\n3rd Place:2000");
 
   // Prize payout modal state
@@ -112,16 +113,19 @@ export function TournamentsAdminClient({
     try {
       let uploadedBanner = bannerUrl.trim();
       if (bannerFile) {
+        setBannerUploadStatus("uploading");
         const fd = new FormData();
         fd.append("kind", "banner");
         fd.append("file", bannerFile);
         const up = await fetch("/api/upload", { method: "POST", body: fd });
         const upJson = await up.json();
         if (!up.ok) {
+          setBannerUploadStatus("failed");
           setError(upJson.error || "Banner upload failed.");
           return;
         }
         uploadedBanner = upJson.path;
+        setBannerUploadStatus("uploaded");
       }
 
       const prizeDist = prizeText
@@ -170,8 +174,12 @@ export function TournamentsAdminClient({
       }
 
       setMessage(editingId ? "Tournament updated." : "Tournament created.");
+      if (bannerFile) setBannerUploadStatus("complete");
       resetForm();
       router.refresh();
+    } catch {
+      setBannerUploadStatus((status) => status === "uploading" ? "failed" : status);
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -194,6 +202,8 @@ export function TournamentsAdminClient({
       }
       setMessage("Tournament cancelled and paid entries refunded.");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -223,6 +233,8 @@ export function TournamentsAdminClient({
       setMessage("Prize credited to winner's wallet and notification sent.");
       setPayoutAmount("");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -425,11 +437,12 @@ export function TournamentsAdminClient({
           </div>
           <div>
             <Label htmlFor="t-banner">Banner Image (Optional)</Label>
+            {bannerUploadStatus !== "idle" && <p role={bannerUploadStatus === "failed" ? "alert" : "status"} className="mb-1 text-xs text-arena-muted">{bannerUploadStatus === "uploading" ? "Uploading tournament banner…" : bannerUploadStatus === "uploaded" ? "Banner uploaded; saving tournament…" : bannerUploadStatus === "failed" ? "Banner upload failed. The selected file is retained; retry when ready." : "Tournament and banner saved."}</p>}
             <Input
               id="t-banner"
               type="file"
               accept="image/png,image/jpeg,image/webp"
-              onChange={(e) => setBannerFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => { setBannerFile(e.target.files?.[0] ?? null); setBannerUploadStatus("idle"); }}
             />
           </div>
         </div>
@@ -475,7 +488,7 @@ export function TournamentsAdminClient({
           </label>
         </div>
 
-        <Button type="submit" variant="primary" size="lg" disabled={loading}>
+        <Button type="submit" variant="primary" size="lg" disabled={loading} loading={loading}>
           {loading ? "Saving..." : editingId ? "Update Tournament" : "Save Tournament"}
         </Button>
       </form>
@@ -534,7 +547,7 @@ export function TournamentsAdminClient({
               />
             </div>
           </div>
-          <Button type="submit" variant="primary" disabled={loading}>
+          <Button type="submit" variant="primary" disabled={loading} loading={loading}>
             Credit Prize to Wallet
           </Button>
         </form>
@@ -592,7 +605,7 @@ export function TournamentsAdminClient({
                   size="sm"
                   variant="danger"
                   onClick={() => handleCancelTournament(t.id)}
-                  disabled={loading}
+                  disabled={loading} loading={loading}
                 >
                   Cancel &amp; Refund
                 </Button>

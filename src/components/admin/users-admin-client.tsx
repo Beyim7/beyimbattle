@@ -62,6 +62,8 @@ export function UsersAdminClient({
       }
       setMessage("User role updated.");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -95,6 +97,8 @@ export function UsersAdminClient({
       }
       setMessage("Team member removed.");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -186,7 +190,7 @@ export function UsersAdminClient({
                         <Button
                           size="sm"
                           variant="secondary"
-                          disabled={loading}
+                          disabled={loading} loading={loading}
                           onClick={() => handleRoleSave(u.id)}
                         >
                           Set
@@ -236,7 +240,7 @@ export function UsersAdminClient({
                         <option value="moderator">Moderator</option>
                         <option value="admin">Admin</option>
                       </Select>
-                      <Button size="sm" variant="secondary" className="sm:shrink-0" disabled={loading} onClick={() => handleRoleSave(u.id)}>Save role</Button>
+                      <Button size="sm" variant="secondary" className="sm:shrink-0" disabled={loading} loading={loading} onClick={() => handleRoleSave(u.id)}>Save role</Button>
                     </div>
                   )}
                 </div>
@@ -270,7 +274,7 @@ export function UsersAdminClient({
                       <Button
                         size="sm"
                         variant="ghost"
-                        disabled={loading}
+                        disabled={loading} loading={loading}
                         onClick={() => handleRemoveTeamMember(tm.id, m.userId)}
                       >
                         Remove

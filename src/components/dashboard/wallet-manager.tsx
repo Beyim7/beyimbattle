@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { depositRequestSchema, withdrawalRequestSchema } from "@/lib/validations";
 import { formatDatePkt, formatPkr } from "@/lib/utils";
 import { Badge, statusToTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { createSubmissionLock } from "@/lib/loading/submission-lock";
 import { Input, Label, Select } from "@/components/ui/input";
 import type { Tables } from "@/types/database";
 
@@ -39,6 +40,7 @@ export function WalletManager({
   transactions: Tables<"wallet_transactions">[];
 }) {
   const supabase = createClient();
+  const submissionLock = useRef(createSubmissionLock());
   const router = useRouter();
 
   const available = Math.max(0, balance - reservedBalance);
@@ -58,6 +60,7 @@ export function WalletManager({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [receiptStatus, setReceiptStatus] = useState<"idle" | "uploading" | "submitting" | "failed" | "complete">("idle");
 
   async function handleDepositSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -79,7 +82,9 @@ export function WalletManager({
       return;
     }
 
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
+    setReceiptStatus("uploading");
     try {
       const fd = new FormData();
       fd.append("kind", "receipt");
@@ -87,10 +92,12 @@ export function WalletManager({
       const up = await fetch("/api/upload", { method: "POST", body: fd });
       const upJson = await up.json();
       if (!up.ok) {
+        setReceiptStatus("failed");
         setError(upJson.error || "Receipt upload failed.");
         return;
       }
 
+      setReceiptStatus("submitting");
       const { error: rpcErr } = await supabase.rpc("wallet_create_deposit", {
         p_amount: parsed.data.amount,
         p_method: parsed.data.payment_method,
@@ -100,18 +107,25 @@ export function WalletManager({
       });
 
       if (rpcErr) {
+        setReceiptStatus("failed");
         setError(rpcErr.message);
         return;
       }
 
+      setReceiptStatus("complete");
       setDepAmount("");
       setSenderRef("");
       setTxRef("");
       setReceiptFile(null);
       setMessage("Deposit submitted! Funds will be credited after admin receipt verification.");
       router.refresh();
+    } catch {
+      setReceiptStatus("failed");
+      setError("Receipt or deposit request failed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
+      setReceiptStatus((status) => status === "uploading" ? "failed" : status);
     }
   }
 
@@ -130,6 +144,7 @@ export function WalletManager({
       return;
     }
 
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       const { error: rpcErr } = await supabase.rpc("wallet_create_withdrawal", {
@@ -146,8 +161,11 @@ export function WalletManager({
       setWdRecipient("");
       setMessage("Withdrawal submitted! Requested PKR is reserved while admins process payout.");
       router.refresh();
+    } catch {
+      setError("Wallet request failed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
@@ -284,6 +302,11 @@ export function WalletManager({
                 />
               </div>
 
+              {receiptStatus !== "idle" && (
+                <p role={receiptStatus === "failed" ? "alert" : "status"} className="text-xs text-arena-muted">
+                  {receiptStatus === "uploading" ? "Uploading receipt…" : receiptStatus === "submitting" ? "Receipt uploaded. Submitting deposit request…" : receiptStatus === "failed" ? "Receipt upload or request failed. Your selected file is retained; retry when ready." : "Receipt uploaded and deposit request submitted."}
+                </p>
+              )}
               <div>
                 <Label htmlFor="dep-receipt">Payment Receipt (PNG/JPG/WEBP/PDF, max 5MB)</Label>
                 <Input
@@ -291,12 +314,12 @@ export function WalletManager({
                   type="file"
                   required
                   accept="image/png,image/jpeg,image/webp,application/pdf"
-                  onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
+                  onChange={(e) => { setReceiptFile(e.target.files?.[0] ?? null); setReceiptStatus("idle"); }}
                 />
               </div>
 
-              <Button type="submit" variant="primary" className="w-full" disabled={loading}>
-                {loading ? "Submitting..." : "Submit Deposit Request"}
+              <Button type="submit" variant="primary" className="w-full" disabled={loading} loading={loading}>
+                {loading ? "Uploading receipt..." : "Submit Deposit Request"}
               </Button>
             </form>
           )}
@@ -364,9 +387,9 @@ export function WalletManager({
                 type="submit"
                 variant="secondary"
                 className="w-full"
-                disabled={loading || available < paymentConfig.min_withdrawal}
+                disabled={loading || available < paymentConfig.min_withdrawal} loading={loading}
               >
-                {loading ? "Submitting..." : "Request Withdrawal"}
+                {loading ? "Processing..." : "Request Withdrawal"}
               </Button>
             </form>
           )}

@@ -32,16 +32,27 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const { isInstalled, installApp } = useInstallApp();
 
   async function handleSignOut() {
+    if (signingOut) return;
+    setSignOutError("");
     setSigningOut(true);
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    setMobileOpen(false);
-    router.push("/");
-    router.refresh();
-    setSigningOut(false);
+    try {
+      const { error } = await createClient().auth.signOut();
+      if (error) {
+        setSignOutError(error.message);
+        return;
+      }
+      setMobileOpen(false);
+      router.push("/");
+      router.refresh();
+    } catch {
+      setSignOutError("Could not sign out. Check your connection and retry.");
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   return (
@@ -122,7 +133,9 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
                 size="sm"
                 onClick={handleSignOut}
                 disabled={signingOut}
-                aria-label="Sign out"
+                loading={signingOut}
+                loadingLabel="Signing out..."
+                aria-label={signingOut ? "Signing out" : "Sign out"}
               >
                 <LogOut className="h-4 w-4" />
               </Button>
@@ -220,14 +233,17 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
                     Admin Panel
                   </Link>
                 )}
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
                   onClick={handleSignOut}
                   disabled={signingOut}
-                  className="mt-1 rounded border border-arena-border px-3 py-2 text-left text-sm font-semibold text-arena-muted hover:text-brand"
+                  loading={signingOut}
+                  loadingLabel="Signing out..."
+                  className="mt-1 w-full justify-start px-3 text-left"
                 >
                   Sign out
-                </button>
+                </Button>
               </>
             ) : (
               <div className="flex gap-2 pt-1">
@@ -252,6 +268,11 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
               </div>
             )}
           </nav>
+        </div>
+      )}
+      {signOutError && (
+        <div role="alert" className="absolute right-4 top-full z-50 mt-2 max-w-sm rounded border border-arena-borderStrong bg-arena-elevated px-3 py-2 text-xs text-arena-text shadow-xl">
+          {signOutError}
         </div>
       )}
     </header>

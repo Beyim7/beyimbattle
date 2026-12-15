@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { formatPkr } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { createSubmissionLock } from "@/lib/loading/submission-lock";
 import { Badge, statusToTone } from "@/components/ui/badge";
 
 interface Props {
@@ -46,6 +47,7 @@ export function JoinTournamentPanel({
   eligibleTeams,
 }: Props) {
   const supabase = createClient();
+  const submissionLock = useRef(createSubmissionLock());
   const router = useRouter();
   const requiredRosterSize =
     tournament.tournament_type === "solo"
@@ -78,6 +80,7 @@ export function JoinTournamentPanel({
   async function handleJoin() {
     setError("");
     setSuccess("");
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       const { error: rpcErr } = await supabase.rpc("register_tournament", {
@@ -93,8 +96,11 @@ export function JoinTournamentPanel({
 
       setSuccess("Registration confirmed! Check your Dashboard for match room details.");
       router.refresh();
+    } catch {
+      setError("Tournament request failed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
@@ -102,6 +108,7 @@ export function JoinTournamentPanel({
     if (!existingReg) return;
     setError("");
     setSuccess("");
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       const { error: rpcErr } = await supabase.rpc(
@@ -120,8 +127,11 @@ export function JoinTournamentPanel({
           : "Registration cancelled."
       );
       router.refresh();
+    } catch {
+      setError("Tournament request failed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
@@ -197,7 +207,7 @@ export function JoinTournamentPanel({
                 variant="danger"
                 className="w-full"
                 onClick={handleCancel}
-                disabled={loading}
+                disabled={loading} loading={loading}
               >
                 {loading ? "Cancelling..." : "Cancel Registration"}
               </Button>
@@ -276,10 +286,10 @@ export function JoinTournamentPanel({
               size="lg"
               className="w-full"
               onClick={handleJoin}
-              disabled={loading}
+              disabled={loading} loading={loading}
             >
               {loading
-                ? "Registering..."
+                ? "Joining tournament..."
                 : tournament.entry_fee > 0
                   ? `Join Tournament (${formatPkr(tournament.entry_fee)})`
                   : "Join Tournament (Free)"}

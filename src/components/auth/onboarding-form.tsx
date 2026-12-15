@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { pubgUidSchema, usernameSchema } from "@/lib/validations";
 import { Button } from "@/components/ui/button";
+import { createSubmissionLock } from "@/lib/loading/submission-lock";
 import { Input, Label } from "@/components/ui/input";
 
 export function OnboardingForm() {
   const supabase = createClient();
+  const submissionLock = useRef(createSubmissionLock());
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [pubgPlayerName, setPubgPlayerName] = useState("");
@@ -34,6 +36,7 @@ export function OnboardingForm() {
       }
     }
 
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       const { error: rpcErr } = await supabase.rpc("complete_own_profile_username", {
@@ -62,8 +65,11 @@ export function OnboardingForm() {
 
       router.push("/dashboard");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
@@ -106,8 +112,8 @@ export function OnboardingForm() {
         />
       </div>
 
-      <Button type="submit" className="w-full" size="lg" disabled={loading}>
-        {loading ? "Completing setup..." : "Complete Profile"}
+      <Button type="submit" className="w-full" size="lg" disabled={loading} loading={loading}>
+        {loading ? "Saving profile..." : "Complete Profile"}
       </Button>
     </form>
   );

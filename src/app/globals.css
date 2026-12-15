@@ -113,3 +113,36 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+@layer components {
+  .navigation-progress-track {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 100;
+    height: 2px;
+    overflow: hidden;
+    pointer-events: none;
+    background: transparent;
+  }
+  .navigation-progress-bar {
+    height: 100%;
+    background: #A3FF12;
+    box-shadow: 0 0 10px rgb(163 255 18 / 0.6);
+    transform-origin: left center;
+  }
+  .navigation-progress-bar.is-loading {
+    width: 88%;
+    animation: beyim-nav-progress 9s cubic-bezier(0.12, 0.72, 0.28, 1) forwards;
+  }
+  .navigation-progress-bar.is-finishing {
+    width: 100%;
+    transition: width 140ms ease-out;
+  }
+  @keyframes beyim-nav-progress {
+    from { width: 8%; }
+    35% { width: 48%; }
+    75% { width: 76%; }
+    to { width: 88%; }
+  }
+}
