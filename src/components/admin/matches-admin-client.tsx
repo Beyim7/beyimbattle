@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { formatDatePkt, PUBG_MAPS } from "@/lib/utils";
+import { formatDatePkt, isoToPktInputValue, isValidMatchEventOrder, pktInputToIso, PUBG_MAPS } from "@/lib/utils";
 import { Badge, statusToTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
+import { LocalDateTimeInput } from "@/components/ui/local-date-time-input";
 
 interface MatchRow {
   id: string;
@@ -29,10 +30,8 @@ interface ResultRow {
   is_verified: boolean;
 }
 
-function toLocalInput(iso?: string, addMinutes = 0) {
-  const d = iso ? new Date(iso) : new Date(Date.now() + addMinutes * 60_000);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function toPktInput(iso?: string, addMinutes = 0) {
+  return isoToPktInputValue(iso ? iso : new Date(Date.now() + addMinutes * 60_000));
 }
 
 export function MatchesAdminClient({
@@ -53,8 +52,8 @@ export function MatchesAdminClient({
   const [matchNumber, setMatchNumber] = useState("1");
   const [title, setTitle] = useState("Lobby Match 1");
   const [mapName, setMapName] = useState(tournaments[0]?.map_name ?? "Erangel");
-  const [scheduledAt, setScheduledAt] = useState(toLocalInput(undefined, 120));
-  const [releaseAt, setReleaseAt] = useState(toLocalInput(undefined, 105));
+  const [scheduledAt, setScheduledAt] = useState(toPktInput(undefined, 120));
+  const [releaseAt, setReleaseAt] = useState(toPktInput(undefined, 105));
   const [matchStatus, setMatchStatus] = useState("scheduled");
 
   // Room credentials panel
@@ -77,6 +76,10 @@ export function MatchesAdminClient({
     e.preventDefault();
     setError("");
     setMessage("");
+    if (!isValidMatchEventOrder(scheduledAt, releaseAt)) {
+      setError("Enter valid PKT dates and times; room credentials must be released no later than match start.");
+      return;
+    }
     setLoading(true);
     try {
       const { error: rpcErr } = await supabase.rpc("admin_save_match", {
@@ -85,8 +88,8 @@ export function MatchesAdminClient({
         p_match_number: Math.trunc(Number(matchNumber) || 1),
         p_title: title.trim(),
         p_map_name: mapName,
-        p_scheduled_at: new Date(scheduledAt).toISOString(),
-        p_credentials_release_at: new Date(releaseAt).toISOString(),
+        p_scheduled_at: pktInputToIso(scheduledAt),
+        p_credentials_release_at: pktInputToIso(releaseAt),
         p_status: matchStatus,
       });
       if (rpcErr) {
@@ -271,26 +274,8 @@ export function MatchesAdminClient({
               onChange={(e) => setTitle(e.target.value)}
             />
           </div>
-          <div>
-            <Label htmlFor="m-sched">Match Start</Label>
-            <Input
-              id="m-sched"
-              type="datetime-local"
-              required
-              value={scheduledAt}
-              onChange={(e) => setScheduledAt(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="m-rel">Room Credentials Release</Label>
-            <Input
-              id="m-rel"
-              type="datetime-local"
-              required
-              value={releaseAt}
-              onChange={(e) => setReleaseAt(e.target.value)}
-            />
-          </div>
+          <LocalDateTimeInput id="m-sched" label="Match Start (PKT)" value={scheduledAt} onChange={setScheduledAt} />
+          <LocalDateTimeInput id="m-rel" label="Room Credentials Release (PKT)" value={releaseAt} onChange={setReleaseAt} />
           <div>
             <Label htmlFor="m-st">Status</Label>
             <Select

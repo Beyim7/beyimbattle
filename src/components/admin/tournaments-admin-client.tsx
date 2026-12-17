@@ -7,6 +7,9 @@ import { createClient } from "@/lib/supabase/client";
 import {
   formatDatePkt,
   formatPkr,
+  isValidTournamentEventOrder,
+  isoToPktInputValue,
+  pktInputToIso,
   getTournamentStatusLabel,
   MATCH_PERSPECTIVES,
   PUBG_MAPS,
@@ -16,12 +19,11 @@ import {
 import { Badge, statusToTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
+import { LocalDateTimeInput } from "@/components/ui/local-date-time-input";
 import type { Tables } from "@/types/database";
 
-function toLocalInputValue(iso: string | undefined, offsetHours = 0) {
-  const d = iso ? new Date(iso) : new Date(Date.now() + offsetHours * 3600_000);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function toPktInputValue(iso?: string, offsetHours = 0) {
+  return isoToPktInputValue(iso ? iso : new Date(Date.now() + offsetHours * 3600_000));
 }
 
 export function TournamentsAdminClient({
@@ -49,9 +51,9 @@ export function TournamentsAdminClient({
   const [regStatus, setRegStatus] = useState("open");
   const [manualReview, setManualReview] = useState(false);
   const [isFeatured, setIsFeatured] = useState(true);
-  const [regOpensAt, setRegOpensAt] = useState(toLocalInputValue(undefined, 0));
-  const [regClosesAt, setRegClosesAt] = useState(toLocalInputValue(undefined, 24));
-  const [startsAt, setStartsAt] = useState(toLocalInputValue(undefined, 26));
+  const [regOpensAt, setRegOpensAt] = useState(toPktInputValue(undefined, 0));
+  const [regClosesAt, setRegClosesAt] = useState(toPktInputValue(undefined, 24));
+  const [startsAt, setStartsAt] = useState(toPktInputValue(undefined, 26));
   const [rules, setRules] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
   const [bannerFile, setBannerFile] = useState<File | null>(null);
@@ -84,9 +86,9 @@ export function TournamentsAdminClient({
     setRegStatus(t.registration_status);
     setManualReview(t.manual_review);
     setIsFeatured(t.is_featured);
-    setRegOpensAt(toLocalInputValue(t.registration_opens_at));
-    setRegClosesAt(toLocalInputValue(t.registration_closes_at));
-    setStartsAt(toLocalInputValue(t.tournament_starts_at));
+    setRegOpensAt(toPktInputValue(t.registration_opens_at));
+    setRegClosesAt(toPktInputValue(t.registration_closes_at));
+    setStartsAt(toPktInputValue(t.tournament_starts_at));
     setRules(t.rules);
     setBannerUrl(t.banner_url ?? "");
     const pd = Array.isArray(t.prize_distribution)
@@ -109,6 +111,10 @@ export function TournamentsAdminClient({
     e.preventDefault();
     setError("");
     setMessage("");
+    if (!isValidTournamentEventOrder(regOpensAt, regClosesAt, startsAt)) {
+      setError("Enter valid PKT dates and times in this order: registration opens, registration closes, then tournament starts. Registration may close at the start time.");
+      return;
+    }
     setLoading(true);
     try {
       let uploadedBanner = bannerUrl.trim();
@@ -159,9 +165,9 @@ export function TournamentsAdminClient({
           registration_status: regStatus,
           manual_review: manualReview,
           is_featured: isFeatured,
-          registration_opens_at: new Date(regOpensAt).toISOString(),
-          registration_closes_at: new Date(regClosesAt).toISOString(),
-          tournament_starts_at: new Date(startsAt).toISOString(),
+          registration_opens_at: pktInputToIso(regOpensAt),
+          registration_closes_at: pktInputToIso(regClosesAt),
+          tournament_starts_at: pktInputToIso(startsAt),
           banner_url: uploadedBanner,
           rules: rules.trim(),
           prize_distribution: prizeDist,
@@ -376,36 +382,9 @@ export function TournamentsAdminClient({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <Label htmlFor="t-ropen">Registration Opens (Local)</Label>
-            <Input
-              id="t-ropen"
-              type="datetime-local"
-              required
-              value={regOpensAt}
-              onChange={(e) => setRegOpensAt(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="t-rclose">Registration Closes (Local)</Label>
-            <Input
-              id="t-rclose"
-              type="datetime-local"
-              required
-              value={regClosesAt}
-              onChange={(e) => setRegClosesAt(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="t-start">Tournament Starts (Local)</Label>
-            <Input
-              id="t-start"
-              type="datetime-local"
-              required
-              value={startsAt}
-              onChange={(e) => setStartsAt(e.target.value)}
-            />
-          </div>
+          <LocalDateTimeInput id="t-ropen" label="Registration Opens (PKT)" value={regOpensAt} onChange={setRegOpensAt} />
+          <LocalDateTimeInput id="t-rclose" label="Registration Closes (PKT)" value={regClosesAt} onChange={setRegClosesAt} />
+          <LocalDateTimeInput id="t-start" label="Tournament Start Time (PKT)" value={startsAt} onChange={setStartsAt} />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-4">
@@ -581,8 +560,14 @@ export function TournamentsAdminClient({
                 </Link>
               </h3>
               <p className="text-xs text-arena-muted">
-                Entry: {formatPkr(t.entry_fee)} · Prize: {formatPkr(t.prize_pool)} · Starts{" "}
-                {formatDatePkt(t.tournament_starts_at)}
+                Entry: {formatPkr(t.entry_fee)} · Prize: {formatPkr(t.prize_pool)}
+              </p>
+              <p className="mt-1 text-xs text-arena-muted">
+                Registration opens {formatDatePkt(t.registration_opens_at)} · closes{" "}
+                {formatDatePkt(t.registration_closes_at)}
+              </p>
+              <p className="text-xs text-arena-muted">
+                Tournament starts {formatDatePkt(t.tournament_starts_at)}
               </p>
             </div>
 

@@ -222,10 +222,11 @@ export default async function TournamentDetailsPage({
             </div>
             <div>
               <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-arena-muted">
-                <Calendar className="h-3.5 w-3.5 text-brand" /> Reg Closes
+                <Calendar className="h-3.5 w-3.5 text-brand" /> Registration Window
               </span>
               <span className="mt-1 block text-xs font-semibold text-arena-text">
-                {formatDatePkt(tournament.registration_closes_at)}
+                <span className="block">Opens {formatDatePkt(tournament.registration_opens_at)}</span>
+                <span className="mt-1 block">Closes {formatDatePkt(tournament.registration_closes_at)}</span>
               </span>
             </div>
             <div>
