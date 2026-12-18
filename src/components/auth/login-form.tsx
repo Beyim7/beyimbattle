@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
+import { createSubmissionLock } from "@/lib/loading/submission-lock";
 import { Input, Label } from "@/components/ui/input";
 
 export function LoginForm({
@@ -18,6 +20,7 @@ export function LoginForm({
 }) {
   const router = useRouter();
   const supabase = createClient();
+  const submissionLock = useRef(createSubmissionLock());
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -39,6 +42,7 @@ export function LoginForm({
   async function handleEmailLogin(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       const { data, error: signInError } = await supabase.auth.signInWithPassword({
@@ -80,13 +84,17 @@ export function LoginForm({
 
       router.push(safeNext);
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
   async function handleGoogleLogin() {
     setError("");
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       // The Google chooser selects the provider identity; clear any previous
@@ -109,8 +117,11 @@ export function LoginForm({
       if (oauthError) {
         setError(oauthError.message);
       }
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
@@ -163,8 +174,8 @@ export function LoginForm({
             placeholder="••••••••"
           />
         </div>
-        <Button type="submit" className="w-full" size="lg" disabled={loading}>
-          {loading ? "Signing in..." : "Sign in"}
+        <Button type="submit" className="w-full" size="lg" disabled={loading} loading={loading}>
+          {loading ? "Logging in..." : "Sign in"}
         </Button>
       </form>
 
@@ -176,16 +187,7 @@ export function LoginForm({
         <div className="flex-grow border-t border-arena-border" />
       </div>
 
-      <Button
-        type="button"
-        variant="secondary"
-        className="w-full"
-        size="lg"
-        onClick={handleGoogleLogin}
-        disabled={loading}
-      >
-        Continue with Google
-      </Button>
+      <GoogleAuthButton loading={loading} onClick={handleGoogleLogin} />
 
       <p className="text-center text-xs text-arena-muted">
         New to BEYIM Battle Zone?{" "}

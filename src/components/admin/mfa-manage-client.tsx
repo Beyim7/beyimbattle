@@ -51,6 +51,8 @@ export function MfaManageClient() {
         return;
       }
       setEnrollData({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -80,6 +82,8 @@ export function MfaManageClient() {
       setCode("");
       setMessage("Backup authenticator enrolled successfully.");
       await refreshFactors();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -101,6 +105,8 @@ export function MfaManageClient() {
       }
       setMessage("Authenticator factor removed.");
       await refreshFactors();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -149,7 +155,7 @@ export function MfaManageClient() {
               <Button
                 size="sm"
                 variant="danger"
-                disabled={loading}
+                disabled={loading} loading={loading}
                 onClick={() => removeFactor(f.id)}
               >
                 <Trash2 className="h-3.5 w-3.5" /> Remove
@@ -169,7 +175,7 @@ export function MfaManageClient() {
               onChange={(e) => setFriendlyName(e.target.value)}
             />
           </div>
-          <Button variant="secondary" onClick={startBackupEnroll} disabled={loading}>
+          <Button variant="secondary" onClick={startBackupEnroll} disabled={loading} loading={loading}>
             Enroll Backup Authenticator
           </Button>
         </div>
@@ -189,7 +195,7 @@ export function MfaManageClient() {
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               />
             </div>
-            <Button type="submit" variant="primary" disabled={loading}>
+            <Button type="submit" variant="primary" disabled={loading} loading={loading}>
               Confirm Backup Device
             </Button>
           </div>

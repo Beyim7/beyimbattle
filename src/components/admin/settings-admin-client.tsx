@@ -81,6 +81,8 @@ export function SettingsAdminClient({
       }
       setMessage("Payment settings saved.");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -109,6 +111,8 @@ export function SettingsAdminClient({
       }
       setMessage("Website settings updated.");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -201,7 +205,7 @@ export function SettingsAdminClient({
           </label>
         </div>
 
-        <Button type="submit" variant="primary" disabled={loading}>
+        <Button type="submit" variant="primary" disabled={loading} loading={loading}>
           Save Payment Settings
         </Button>
       </form>
@@ -272,7 +276,7 @@ export function SettingsAdminClient({
         </label>
 
         <div>
-          <Button type="submit" variant="secondary" disabled={loading || !isSuperAdmin}>
+          <Button type="submit" variant="secondary" disabled={loading || !isSuperAdmin} loading={loading}>
             Save Website Settings
           </Button>
         </div>

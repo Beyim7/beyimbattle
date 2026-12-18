@@ -56,6 +56,8 @@ export function MatchCredentialsCard({ match, result }: Props) {
             }
           : null
       );
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -110,7 +112,7 @@ export function MatchCredentialsCard({ match, result }: Props) {
           size="sm"
           className="mt-3 w-full"
           onClick={revealCredentials}
-          disabled={loading}
+          disabled={loading} loading={loading}
         >
           <KeyRound className="h-3.5 w-3.5" />
           {loading ? "Checking..." : "Reveal Room Credentials"}

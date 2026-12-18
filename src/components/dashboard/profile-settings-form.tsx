@@ -33,6 +33,7 @@ export function ProfileSettingsForm({
   const [uid, setUid] = useState(profile.pubg_uid ?? "");
   const [bio, setBio] = useState(profile.bio ?? "");
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarUploadStatus, setAvatarUploadStatus] = useState<"idle" | "uploading" | "uploaded" | "failed" | "complete">("idle");
 
   const [ticketSubject, setTicketSubject] = useState("");
   const [ticketDesc, setTicketDesc] = useState("");
@@ -61,15 +62,18 @@ export function ProfileSettingsForm({
     setLoading(true);
     try {
       if (avatarFile) {
+        setAvatarUploadStatus("uploading");
         const fd = new FormData();
         fd.append("kind", "avatar");
         fd.append("file", avatarFile);
         const up = await fetch("/api/upload", { method: "POST", body: fd });
         const upJson = await up.json();
         if (!up.ok) {
+          setAvatarUploadStatus("failed");
           setError(upJson.error || "Avatar upload failed.");
           return;
         }
+        setAvatarUploadStatus("uploaded");
       }
 
       const { error: updErr } = await supabase
@@ -88,8 +92,12 @@ export function ProfileSettingsForm({
       }
 
       setAvatarFile(null);
+      if (avatarFile) setAvatarUploadStatus("complete");
       setMessage("Profile updated successfully.");
       router.refresh();
+    } catch {
+      setAvatarUploadStatus((status) => status === "uploading" ? "failed" : status);
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -115,6 +123,8 @@ export function ProfileSettingsForm({
       setTicketDesc("");
       setMessage("Support ticket submitted.");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -181,11 +191,12 @@ export function ProfileSettingsForm({
             )}
             <div className="flex-1 min-w-[220px]">
               <Label htmlFor="avatar-file">Upload Profile Avatar (PNG/JPG/WEBP, max 5MB)</Label>
+              {avatarUploadStatus !== "idle" && <p role={avatarUploadStatus === "failed" ? "alert" : "status"} className="mb-1 text-xs text-arena-muted">{avatarUploadStatus === "uploading" ? "Uploading avatar…" : avatarUploadStatus === "uploaded" ? "Avatar uploaded; saving profile…" : avatarUploadStatus === "failed" ? "Avatar upload failed. The selected file is retained; retry when ready." : "Profile saved."}</p>}
               <Input
                 id="avatar-file"
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
-                onChange={(e) => setAvatarFile(e.target.files?.[0] ?? null)}
+                onChange={(e) => { setAvatarFile(e.target.files?.[0] ?? null); setAvatarUploadStatus("idle"); }}
               />
             </div>
           </div>
@@ -239,7 +250,7 @@ export function ProfileSettingsForm({
             />
           </div>
 
-          <Button type="submit" variant="primary" disabled={loading}>
+          <Button type="submit" variant="primary" disabled={loading} loading={loading}>
             {loading ? "Saving..." : "Save Profile"}
           </Button>
         </form>
@@ -296,7 +307,7 @@ export function ProfileSettingsForm({
               placeholder="Describe the issue clearly..."
             />
           </div>
-          <Button type="submit" variant="secondary" disabled={loading}>
+          <Button type="submit" variant="secondary" disabled={loading} loading={loading}>
             Open Support Ticket
           </Button>
         </form>

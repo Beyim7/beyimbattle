@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Calendar, Coins, MapPin, Shield, Trophy, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -51,7 +50,7 @@ export default async function TournamentDetailsPage({
     notFound();
   }
 
-  const [{ data: participants }, { data: matches }] = await Promise.all([
+  const [{ data: participants }, { data: matches }, { data: lobbySlots, error: lobbySlotsError }] = await Promise.all([
     supabase.rpc("get_tournament_participants", {
       p_tournament_id: tournament.id,
     }),
@@ -60,6 +59,7 @@ export default async function TournamentDetailsPage({
       .select("*")
       .eq("tournament_id", tournament.id)
       .order("match_number", { ascending: true }),
+    supabase.rpc("get_tournament_slot_availability", { p_tournament_id: tournament.id }),
   ]);
 
   let walletBalance = 0;
@@ -68,6 +68,7 @@ export default async function TournamentDetailsPage({
     registration_status: string;
     team_id: string | null;
     paid_amount: number;
+    slot_number: number | null;
   } | null = null;
   let eligibleTeams: {
     id: string;
@@ -86,7 +87,7 @@ export default async function TournamentDetailsPage({
           .maybeSingle(),
         supabase
           .from("tournament_registrations")
-          .select("id, registration_status, team_id, paid_amount")
+          .select("id, registration_status, team_id, paid_amount, slot_number")
           .eq("tournament_id", tournament.id)
           .in("registration_status", ["pending", "confirmed"]),
         supabase
@@ -223,10 +224,11 @@ export default async function TournamentDetailsPage({
             </div>
             <div>
               <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-arena-muted">
-                <Calendar className="h-3.5 w-3.5 text-brand" /> Reg Closes
+                <Calendar className="h-3.5 w-3.5 text-brand" /> Registration Window
               </span>
               <span className="mt-1 block text-xs font-semibold text-arena-text">
-                {formatDatePkt(tournament.registration_closes_at)}
+                <span className="block">Opens {formatDatePkt(tournament.registration_opens_at)}</span>
+                <span className="mt-1 block">Closes {formatDatePkt(tournament.registration_closes_at)}</span>
               </span>
             </div>
             <div>
@@ -330,19 +332,16 @@ export default async function TournamentDetailsPage({
                   >
                     <div>
                       <span className="mr-2 font-mono text-xs text-arena-muted">
-                        #{idx + 1}
+                        Entry {idx + 1}
                       </span>
                       {p.team_name ? (
                         <span className="font-bold text-arena-text">
                           {p.team_name}
                         </span>
                       ) : (
-                        <Link
-                          href={`/players/${p.username}`}
-                          className="font-bold text-arena-text hover:text-brand"
-                        >
+                        <span className="font-bold text-arena-text">
                           {p.pubg_player_name || p.username}
-                        </Link>
+                        </span>
                       )}
                     </div>
                     <Badge tone={statusToTone(p.registration_status)}>
@@ -369,6 +368,8 @@ export default async function TournamentDetailsPage({
               registration_closes_at: tournament.registration_closes_at,
               slotsRemaining,
             }}
+            lobbySlots={lobbySlots ?? []}
+            lobbySlotsError={lobbySlotsError ? "Lobby slot availability is temporarily unavailable. Refresh before registering." : null}
             isAuthenticated={Boolean(viewer.user)}
             hasPubgUid={Boolean(viewer.profile?.pubg_uid?.trim())}
             walletBalance={walletBalance}

@@ -33,13 +33,13 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/teams" className="hover:text-brand">
-                  Teams &amp; Squads
+                <Link href="/halal" className="hover:text-brand">
+                  Halal Tournament Rules
                 </Link>
               </li>
               <li>
-                <Link href="/players" className="hover:text-brand">
-                  Player Profiles
+                <Link href="/coins" className="hover:text-brand">
+                  Coins &amp; Wallet
                 </Link>
               </li>
               <li>

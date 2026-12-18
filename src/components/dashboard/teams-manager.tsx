@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Crown, UserMinus, UserPlus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Badge, statusToTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { createSubmissionLock } from "@/lib/loading/submission-lock";
 import { Input, Label, Textarea } from "@/components/ui/input";
 
 interface TeamMemberItem {
@@ -54,11 +55,13 @@ export function TeamsManager({
   incomingInvites: InviteItem[];
 }) {
   const supabase = createClient();
+  const submissionLock = useRef(createSubmissionLock());
   const router = useRouter();
 
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoUploadStatus, setLogoUploadStatus] = useState<"idle" | "uploading" | "uploaded" | "failed" | "complete">("idle");
   const [inviteUsernames, setInviteUsernames] = useState<Record<string, string>>({});
   const [editNames, setEditNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -69,20 +72,24 @@ export function TeamsManager({
     e.preventDefault();
     setError("");
     setMessage("");
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       let logoPath: string | undefined;
       if (logoFile) {
+        setLogoUploadStatus("uploading");
         const fd = new FormData();
         fd.append("kind", "team-logo");
         fd.append("file", logoFile);
         const up = await fetch("/api/upload", { method: "POST", body: fd });
         const upJson = await up.json();
         if (!up.ok) {
+          setLogoUploadStatus("failed");
           setError(upJson.error || "Team logo upload failed.");
           return;
         }
         logoPath = upJson.path;
+        setLogoUploadStatus("uploaded");
       }
 
       const { error: rpcErr } = await supabase.rpc("create_team", {
@@ -99,16 +106,22 @@ export function TeamsManager({
       setNewName("");
       setNewDesc("");
       setLogoFile(null);
+      if (logoFile) setLogoUploadStatus("complete");
       setMessage("Team created! Invite teammates using their BEYIM username.");
       router.refresh();
+    } catch {
+      setLogoUploadStatus((status) => status === "uploading" ? "failed" : status);
+      setError("Team request failed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
   async function handleRespondInvite(invId: string, accept: boolean) {
     setError("");
     setMessage("");
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       const { error: rpcErr } = await supabase.rpc("respond_team_invitation", {
@@ -121,8 +134,11 @@ export function TeamsManager({
       }
       setMessage(accept ? "Joined team!" : "Invitation declined.");
       router.refresh();
+    } catch {
+      setError("Team request failed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
@@ -131,6 +147,7 @@ export function TeamsManager({
     if (!username) return;
     setError("");
     setMessage("");
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       const { error: rpcErr } = await supabase.rpc("invite_team_member", {
@@ -144,8 +161,11 @@ export function TeamsManager({
       setInviteUsernames((prev) => ({ ...prev, [teamId]: "" }));
       setMessage(`Invitation sent to @${username.toLowerCase()}.`);
       router.refresh();
+    } catch {
+      setError("Team request failed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
@@ -153,6 +173,7 @@ export function TeamsManager({
     const updatedName = (editNames[team.id] ?? team.name).trim();
     setError("");
     setMessage("");
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       const { error: rpcErr } = await supabase.rpc("update_team_details", {
@@ -166,14 +187,18 @@ export function TeamsManager({
       }
       setMessage("Team name updated.");
       router.refresh();
+    } catch {
+      setError("Team request failed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
   async function handleRemoveMember(teamId: string, memberUserId: string) {
     setError("");
     setMessage("");
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       const { error: rpcErr } = await supabase.rpc("remove_team_member", {
@@ -186,14 +211,18 @@ export function TeamsManager({
       }
       setMessage("Roster updated.");
       router.refresh();
+    } catch {
+      setError("Team request failed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
   async function handleTransferCaptain(teamId: string, newLeaderId: string) {
     setError("");
     setMessage("");
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       const { error: rpcErr } = await supabase.rpc("transfer_team_captain", {
@@ -206,8 +235,11 @@ export function TeamsManager({
       }
       setMessage("Captaincy transferred.");
       router.refresh();
+    } catch {
+      setError("Team request failed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
@@ -247,7 +279,7 @@ export function TeamsManager({
                     size="sm"
                     variant="primary"
                     onClick={() => handleRespondInvite(inv.id, true)}
-                    disabled={loading}
+                    disabled={loading} loading={loading}
                   >
                     Accept
                   </Button>
@@ -255,7 +287,7 @@ export function TeamsManager({
                     size="sm"
                     variant="danger"
                     onClick={() => handleRespondInvite(inv.id, false)}
-                    disabled={loading}
+                    disabled={loading} loading={loading}
                   >
                     Decline
                   </Button>
@@ -286,11 +318,12 @@ export function TeamsManager({
           </div>
           <div>
             <Label htmlFor="team-logo">Team Logo (Optional, PNG/JPG/WEBP)</Label>
+            {logoUploadStatus !== "idle" && <p role={logoUploadStatus === "failed" ? "alert" : "status"} className="mb-1 text-xs text-arena-muted">{logoUploadStatus === "uploading" ? "Uploading team logo…" : logoUploadStatus === "uploaded" ? "Logo uploaded; saving team…" : logoUploadStatus === "failed" ? "Logo upload failed. The selected file is retained; retry when ready." : "Team and logo saved."}</p>}
             <Input
               id="team-logo"
               type="file"
               accept="image/png,image/jpeg,image/webp"
-              onChange={(e) => setLogoFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => { setLogoFile(e.target.files?.[0] ?? null); setLogoUploadStatus("idle"); }}
             />
           </div>
           <div className="sm:col-span-2">
@@ -304,8 +337,8 @@ export function TeamsManager({
             />
           </div>
           <div className="sm:col-span-2">
-            <Button type="submit" variant="primary" disabled={loading}>
-              {loading ? "Creating..." : "Create Team"}
+            <Button type="submit" variant="primary" disabled={loading} loading={loading}>
+              {loading ? "Creating team..." : "Create Team"}
             </Button>
           </div>
         </form>
@@ -360,7 +393,7 @@ export function TeamsManager({
                         size="sm"
                         variant="secondary"
                         onClick={() => handleRename(tm)}
-                        disabled={loading}
+                        disabled={loading} loading={loading}
                       >
                         Rename
                       </Button>
@@ -407,7 +440,7 @@ export function TeamsManager({
                                 size="sm"
                                 variant="ghost"
                                 onClick={() => handleTransferCaptain(tm.id, m.user_id)}
-                                disabled={loading}
+                                disabled={loading} loading={loading}
                                 title="Make Captain"
                               >
                                 <Crown className="h-3.5 w-3.5" /> Make Captain
@@ -416,7 +449,7 @@ export function TeamsManager({
                                 size="sm"
                                 variant="danger"
                                 onClick={() => handleRemoveMember(tm.id, m.user_id)}
-                                disabled={loading}
+                                disabled={loading} loading={loading}
                               >
                                 <UserMinus className="h-3.5 w-3.5" /> Remove
                               </Button>
@@ -428,7 +461,7 @@ export function TeamsManager({
                               size="sm"
                               variant="danger"
                               onClick={() => handleRemoveMember(tm.id, currentUserId)}
-                              disabled={loading}
+                              disabled={loading} loading={loading}
                             >
                               Leave Team
                             </Button>
@@ -461,7 +494,7 @@ export function TeamsManager({
                     <Button
                       variant="primary"
                       onClick={() => handleInvite(tm.id)}
-                      disabled={loading}
+                      disabled={loading} loading={loading}
                     >
                       <UserPlus className="h-4 w-4" /> Send Invite
                     </Button>

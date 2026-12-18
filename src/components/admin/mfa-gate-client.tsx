@@ -37,16 +37,20 @@ export function MfaGateClient({
   );
 
   async function loadFactors() {
-    const { data, error: listErr } = await supabase.auth.mfa.listFactors();
-    if (listErr) {
-      setError(listErr.message);
-      return;
-    }
-    const verified = (data?.totp ?? []).filter((f) => f.status === "verified");
-    setFactors(verified);
-    if (verified.length > 0 && !selectedFactorId) {
-      setSelectedFactorId(verified[0].id);
-      setMode("verify");
+    try {
+      const { data, error: listErr } = await supabase.auth.mfa.listFactors();
+      if (listErr) {
+        setError(listErr.message);
+        return;
+      }
+      const verified = (data?.totp ?? []).filter((f) => f.status === "verified");
+      setFactors(verified);
+      if (verified.length > 0 && !selectedFactorId) {
+        setSelectedFactorId(verified[0].id);
+        setMode("verify");
+      }
+    } catch {
+      setError("Could not load authenticator factors. Check your connection and retry.");
     }
   }
 
@@ -72,6 +76,8 @@ export function MfaGateClient({
         qrCode: data.totp.qr_code,
         secret: data.totp.secret,
       });
+    } catch {
+      setError("Could not start authenticator enrollment. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -119,6 +125,8 @@ export function MfaGateClient({
 
       router.push("/admin");
       router.refresh();
+    } catch {
+      setError("Could not verify the authenticator code. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -188,7 +196,7 @@ export function MfaGateClient({
             />
           </div>
 
-          <Button type="submit" className="w-full" size="lg" disabled={loading}>
+          <Button type="submit" className="w-full" size="lg" disabled={loading} loading={loading}>
             {loading ? "Verifying..." : "Unlock Admin Panel"}
           </Button>
         </form>
@@ -210,7 +218,7 @@ export function MfaGateClient({
                 className="w-full"
                 size="lg"
                 onClick={handleStartEnroll}
-                disabled={loading}
+                disabled={loading} loading={loading}
               >
                 {loading ? "Generating QR..." : "Generate TOTP QR Code"}
               </Button>
@@ -248,7 +256,7 @@ export function MfaGateClient({
                 />
               </div>
 
-              <Button type="submit" className="w-full" size="lg" disabled={loading}>
+              <Button type="submit" className="w-full" size="lg" disabled={loading} loading={loading}>
                 {loading ? "Confirming..." : "Confirm & Unlock Admin"}
               </Button>
             </form>

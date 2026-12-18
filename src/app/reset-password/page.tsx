@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { createSubmissionLock } from "@/lib/loading/submission-lock";
 import { Input, Label } from "@/components/ui/input";
 
 export default function ResetPasswordPage() {
   const supabase = createClient();
+  const submissionLock = useRef(createSubmissionLock());
   const router = useRouter();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -25,6 +27,7 @@ export default function ResetPasswordPage() {
       setError("Passwords do not match.");
       return;
     }
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       const { error: updateError } = await supabase.auth.updateUser({
@@ -36,8 +39,11 @@ export default function ResetPasswordPage() {
       }
       router.push("/dashboard");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
@@ -82,8 +88,8 @@ export default function ResetPasswordPage() {
               placeholder="Re-enter password"
             />
           </div>
-          <Button type="submit" className="w-full" size="lg" disabled={loading}>
-            {loading ? "Updating..." : "Update Password"}
+          <Button type="submit" className="w-full" size="lg" disabled={loading} loading={loading}>
+            {loading ? "Updating password..." : "Update Password"}
           </Button>
         </form>
       </div>

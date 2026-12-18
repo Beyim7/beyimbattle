@@ -857,6 +857,7 @@ export type Database = {
           registered_at: string
           registration_status: string
           reserved_slots: number
+          slot_number: number | null
           team_id: string | null
           tournament_id: string
           updated_at: string
@@ -869,6 +870,7 @@ export type Database = {
           registered_at?: string
           registration_status?: string
           reserved_slots: number
+          slot_number?: number | null
           team_id?: string | null
           tournament_id: string
           updated_at?: string
@@ -880,6 +882,7 @@ export type Database = {
           registered_at?: string
           registration_status?: string
           reserved_slots?: number
+          slot_number?: number | null
           team_id?: string | null
           tournament_id?: string
           updated_at?: string
@@ -1348,6 +1351,26 @@ export type Database = {
         Args: { p_tournament_id: string }
         Returns: undefined
       }
+      admin_assign_tournament_slot: {
+        Args: { p_registration_id: string; p_slot_number: number }
+        Returns: undefined
+      }
+      admin_release_tournament_slot: {
+        Args: { p_registration_id: string; p_tournament_id: string }
+        Returns: undefined
+      }
+      get_tournament_slot_availability: {
+        Args: { p_tournament_id: string }
+        Returns: { is_available: boolean; slot_number: number }[]
+      }
+      register_tournament_with_slot: {
+        Args: { p_slot_number: number; p_team_id?: string; p_tournament_id: string }
+        Returns: {
+          id: string; paid_amount: number; registered_at: string; registration_status: string;
+          reserved_slots: number; slot_number: number | null; team_id: string | null;
+          tournament_id: string; updated_at: string; user_id: string;
+        }
+      }
       register_tournament: {
         Args: { p_team_id?: string; p_tournament_id: string }
         Returns: {
@@ -1356,6 +1379,7 @@ export type Database = {
           registered_at: string
           registration_status: string
           reserved_slots: number
+          slot_number: number | null
           team_id: string | null
           tournament_id: string
           updated_at: string

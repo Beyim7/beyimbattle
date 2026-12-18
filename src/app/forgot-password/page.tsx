@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { createSubmissionLock } from "@/lib/loading/submission-lock";
 import { Input, Label } from "@/components/ui/input";
 
 export default function ForgotPasswordPage() {
   const supabase = createClient();
+  const submissionLock = useRef(createSubmissionLock());
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -16,6 +18,7 @@ export default function ForgotPasswordPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       const siteUrl =
@@ -31,8 +34,11 @@ export default function ForgotPasswordPage() {
         return;
       }
       setSent(true);
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
@@ -77,8 +83,8 @@ export default function ForgotPasswordPage() {
                 placeholder="player@example.com"
               />
             </div>
-            <Button type="submit" className="w-full" size="lg" disabled={loading}>
-              {loading ? "Sending link..." : "Send Reset Link"}
+            <Button type="submit" className="w-full" size="lg" disabled={loading} loading={loading}>
+              {loading ? "Sending reset link..." : "Send Reset Link"}
             </Button>
             <p className="text-center text-xs text-arena-muted">
               Remembered your password?{" "}

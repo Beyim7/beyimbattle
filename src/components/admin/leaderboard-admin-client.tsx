@@ -51,6 +51,8 @@ export function LeaderboardAdminClient({
       }
       setMessage("Leaderboard recalculated from verified match results.");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -76,6 +78,8 @@ export function LeaderboardAdminClient({
       }
       setMessage("Achievements updated.");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -117,7 +121,7 @@ export function LeaderboardAdminClient({
         <Button
           variant="primary"
           onClick={handleRecalculate}
-          disabled={loading || !selectedTourId}
+          disabled={loading || !selectedTourId} loading={loading}
         >
           Recalculate Now
         </Button>
@@ -173,7 +177,7 @@ export function LeaderboardAdminClient({
                     <Button
                       size="sm"
                       variant="secondary"
-                      disabled={loading}
+                      disabled={loading} loading={loading}
                       onClick={() => handleSaveAchievements(row.id)}
                     >
                       Save
@@ -212,7 +216,7 @@ export function LeaderboardAdminClient({
                   onChange={(event) => setAchInputs((prev) => ({ ...prev, [row.id]: event.target.value }))}
                   placeholder="Champion, MVP, Top Fragger"
                 />
-                <Button size="sm" variant="secondary" disabled={loading} onClick={() => handleSaveAchievements(row.id)}>Save</Button>
+                <Button size="sm" variant="secondary" disabled={loading} loading={loading} onClick={() => handleSaveAchievements(row.id)}>Save</Button>
               </div>
               <p className="mt-2 text-xs text-arena-muted">{row.matches_played} matches · {row.wins} wins · {row.kills} kills</p>
             </article>

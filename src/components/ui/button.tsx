@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
+import { Spinner } from "@/components/ui/spinner";
 
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap font-bold tracking-wide transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:opacity-40 cursor-pointer",
@@ -28,17 +29,27 @@ const buttonVariants = cva(
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {}
+    VariantProps<typeof buttonVariants> {
+  loading?: boolean;
+  loadingLabel?: string;
+}
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, type = "button", ...props }, ref) => {
+  ({ className, variant, size, type = "button", loading = false, loadingLabel, children, disabled, onClick, ...props }, ref) => {
+    const buttonBusy = loading;
     return (
       <button
         ref={ref}
         type={type}
         className={cn(buttonVariants({ variant, size, className }))}
+        disabled={disabled || buttonBusy}
+        aria-busy={buttonBusy || undefined}
+        onClick={onClick}
         {...props}
-      />
+      >
+        {buttonBusy && <Spinner className="size-3.5" label="Processing" />}
+        {buttonBusy && loadingLabel ? loadingLabel : children}
+      </button>
     );
   }
 );

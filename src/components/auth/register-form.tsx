@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { usernameSchema } from "@/lib/validations";
 import { Button } from "@/components/ui/button";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
+import { createSubmissionLock } from "@/lib/loading/submission-lock";
 import { Input, Label } from "@/components/ui/input";
 
 export function RegisterForm() {
   const supabase = createClient();
+  const submissionLock = useRef(createSubmissionLock());
 
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
@@ -34,6 +37,7 @@ export function RegisterForm() {
       return;
     }
 
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       const siteUrl =
@@ -64,13 +68,17 @@ export function RegisterForm() {
       setSuccess(
         "Verification email sent! Check your inbox and click the confirmation link to activate your account."
       );
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
   async function handleGoogleSignup() {
     setError("");
+    if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
       // Match the login flow: request a fresh Google account choice and ensure
@@ -93,8 +101,11 @@ export function RegisterForm() {
       if (oauthError) {
         setError(oauthError.message);
       }
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
+      submissionLock.current.release();
     }
   }
 
@@ -172,7 +183,7 @@ export function RegisterForm() {
           />
         </div>
 
-        <Button type="submit" className="w-full" size="lg" disabled={loading}>
+        <Button type="submit" className="w-full" size="lg" disabled={loading} loading={loading}>
           {loading ? "Creating account..." : "Create Account"}
         </Button>
       </form>
@@ -185,16 +196,7 @@ export function RegisterForm() {
         <div className="flex-grow border-t border-arena-border" />
       </div>
 
-      <Button
-        type="button"
-        variant="secondary"
-        className="w-full"
-        size="lg"
-        onClick={handleGoogleSignup}
-        disabled={loading}
-      >
-        Sign up with Google
-      </Button>
+      <GoogleAuthButton loading={loading} onClick={handleGoogleSignup} />
 
       <p className="text-center text-xs text-arena-muted">
         Already registered?{" "}

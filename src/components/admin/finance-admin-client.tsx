@@ -66,6 +66,8 @@ export function FinanceAdminClient({
       }
       setMessage(approve ? "Deposit approved and credited." : "Deposit rejected.");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -92,6 +94,8 @@ export function FinanceAdminClient({
       }
       setMessage(`Withdrawal action (${action}) completed.`);
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -117,6 +121,8 @@ export function FinanceAdminClient({
       setAdjReason("");
       setMessage("Wallet adjustment applied and audited.");
       router.refresh();
+    } catch {
+      setError("The request could not be completed. Check your connection and retry.");
     } finally {
       setLoading(false);
     }
@@ -193,7 +199,7 @@ export function FinanceAdminClient({
                     <Button
                       size="sm"
                       variant="primary"
-                      disabled={loading}
+                      disabled={loading} loading={loading}
                       onClick={() => reviewDeposit(d.id, true)}
                     >
                       Approve &amp; Credit
@@ -201,7 +207,7 @@ export function FinanceAdminClient({
                     <Button
                       size="sm"
                       variant="danger"
-                      disabled={loading}
+                      disabled={loading} loading={loading}
                       onClick={() => reviewDeposit(d.id, false)}
                     >
                       Reject
@@ -265,7 +271,7 @@ export function FinanceAdminClient({
                       <Button
                         size="sm"
                         variant="secondary"
-                        disabled={loading}
+                        disabled={loading} loading={loading}
                         onClick={() => reviewWithdrawal(w.id, "approve")}
                       >
                         Approve for Payout
@@ -287,7 +293,7 @@ export function FinanceAdminClient({
                         <Button
                           size="sm"
                           variant="primary"
-                          disabled={loading}
+                          disabled={loading} loading={loading}
                           onClick={() => reviewWithdrawal(w.id, "complete")}
                         >
                           Mark Paid
@@ -297,7 +303,7 @@ export function FinanceAdminClient({
                     <Button
                       size="sm"
                       variant="danger"
-                      disabled={loading}
+                      disabled={loading} loading={loading}
                       onClick={() => reviewWithdrawal(w.id, "reject")}
                     >
                       Reject &amp; Release
@@ -364,7 +370,7 @@ export function FinanceAdminClient({
             />
           </div>
         </div>
-        <Button type="submit" variant="secondary" disabled={loading || !adjUserId}>
+        <Button type="submit" variant="secondary" disabled={loading || !adjUserId} loading={loading}>
           Execute Audited Adjustment
         </Button>
       </form>
