@@ -17,8 +17,8 @@ export default async function AdminTournamentsPage() {
       .order("created_at", { ascending: false }),
     supabase
       .from("tournament_registrations")
-      .select("id, tournament_id, user_id, team_id, registration_status, teams(name)")
-      .eq("registration_status", "confirmed"),
+      .select("id, tournament_id, user_id, team_id, registration_status, slot_number, teams(name)")
+      .in("registration_status", ["pending", "confirmed"]),
   ]);
 
   const userIds = Array.from(new Set((regs ?? []).map((r) => r.user_id)));
@@ -32,10 +32,8 @@ export default async function AdminTournamentsPage() {
 
   const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
 
-  const confirmedByTournament: Record<
-    string,
-    { userId: string; label: string }[]
-  > = {};
+  const confirmedByTournament: Record<string, { userId: string; label: string }[]> = {};
+  const slotRegistrationsByTournament: Record<string, { registrationId: string; label: string; registrationStatus: string; slotNumber: number | null }[]> = {};
 
   for (const r of regs ?? []) {
     const p = profileMap.get(r.user_id);
@@ -43,8 +41,12 @@ export default async function AdminTournamentsPage() {
     const label = tm
       ? `${tm.name} (Capt: @${p?.username ?? r.user_id.slice(0, 6)})`
       : `${p?.pubg_player_name || p?.username || r.user_id.slice(0, 6)}`;
-    confirmedByTournament[r.tournament_id] ??= [];
-    confirmedByTournament[r.tournament_id].push({ userId: r.user_id, label });
+    slotRegistrationsByTournament[r.tournament_id] ??= [];
+    slotRegistrationsByTournament[r.tournament_id].push({ registrationId: r.id, label, registrationStatus: r.registration_status, slotNumber: r.slot_number });
+    if (r.registration_status === "confirmed") {
+      confirmedByTournament[r.tournament_id] ??= [];
+      confirmedByTournament[r.tournament_id].push({ userId: r.user_id, label });
+    }
   }
 
   return (
@@ -61,6 +63,7 @@ export default async function AdminTournamentsPage() {
       <TournamentsAdminClient
         tournaments={tournaments ?? []}
         confirmedByTournament={confirmedByTournament}
+        slotRegistrationsByTournament={slotRegistrationsByTournament}
       />
     </div>
   );

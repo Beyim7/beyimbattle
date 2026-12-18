@@ -101,6 +101,9 @@ export default async function DashboardTournamentsPage() {
                           Team: {team.name}
                         </span>
                       )}
+                      {reg.slot_number !== null && (
+                        <span className="rounded border border-brand/40 bg-brand/10 px-2 py-1 font-mono text-xs font-bold text-brand">Lobby Slot #{reg.slot_number}</span>
+                      )}
                     </div>
                     <h2 className="mt-2 font-display text-2xl font-bold uppercase">
                       {t ? (

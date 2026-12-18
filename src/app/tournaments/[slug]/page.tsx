@@ -50,7 +50,7 @@ export default async function TournamentDetailsPage({
     notFound();
   }
 
-  const [{ data: participants }, { data: matches }] = await Promise.all([
+  const [{ data: participants }, { data: matches }, { data: lobbySlots, error: lobbySlotsError }] = await Promise.all([
     supabase.rpc("get_tournament_participants", {
       p_tournament_id: tournament.id,
     }),
@@ -59,6 +59,7 @@ export default async function TournamentDetailsPage({
       .select("*")
       .eq("tournament_id", tournament.id)
       .order("match_number", { ascending: true }),
+    supabase.rpc("get_tournament_slot_availability", { p_tournament_id: tournament.id }),
   ]);
 
   let walletBalance = 0;
@@ -67,6 +68,7 @@ export default async function TournamentDetailsPage({
     registration_status: string;
     team_id: string | null;
     paid_amount: number;
+    slot_number: number | null;
   } | null = null;
   let eligibleTeams: {
     id: string;
@@ -85,7 +87,7 @@ export default async function TournamentDetailsPage({
           .maybeSingle(),
         supabase
           .from("tournament_registrations")
-          .select("id, registration_status, team_id, paid_amount")
+          .select("id, registration_status, team_id, paid_amount, slot_number")
           .eq("tournament_id", tournament.id)
           .in("registration_status", ["pending", "confirmed"]),
         supabase
@@ -330,7 +332,7 @@ export default async function TournamentDetailsPage({
                   >
                     <div>
                       <span className="mr-2 font-mono text-xs text-arena-muted">
-                        #{idx + 1}
+                        Entry {idx + 1}
                       </span>
                       {p.team_name ? (
                         <span className="font-bold text-arena-text">
@@ -366,6 +368,8 @@ export default async function TournamentDetailsPage({
               registration_closes_at: tournament.registration_closes_at,
               slotsRemaining,
             }}
+            lobbySlots={lobbySlots ?? []}
+            lobbySlotsError={lobbySlotsError ? "Lobby slot availability is temporarily unavailable. Refresh before registering." : null}
             isAuthenticated={Boolean(viewer.user)}
             hasPubgUid={Boolean(viewer.profile?.pubg_uid?.trim())}
             walletBalance={walletBalance}

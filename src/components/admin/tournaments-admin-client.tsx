@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { LocalDateTimeInput } from "@/components/ui/local-date-time-input";
 import type { Tables } from "@/types/database";
+import { TournamentSlotAdminPanel } from "@/components/admin/tournament-slot-admin-panel";
 
 function toPktInputValue(iso?: string, offsetHours = 0) {
   return isoToPktInputValue(iso ? iso : new Date(Date.now() + offsetHours * 3600_000));
@@ -29,9 +30,11 @@ function toPktInputValue(iso?: string, offsetHours = 0) {
 export function TournamentsAdminClient({
   tournaments,
   confirmedByTournament,
+  slotRegistrationsByTournament,
 }: {
   tournaments: Tables<"tournaments">[];
   confirmedByTournament: Record<string, { userId: string; label: string }[]>;
+  slotRegistrationsByTournament: Record<string, { registrationId: string; label: string; registrationStatus: string; slotNumber: number | null }[]>;
 }) {
   const supabase = createClient();
   const router = useRouter();
@@ -596,6 +599,7 @@ export function TournamentsAdminClient({
                 </Button>
               )}
             </div>
+            <TournamentSlotAdminPanel tournamentId={t.id} tournamentType={t.tournament_type} totalSlots={t.total_slots} registrations={slotRegistrationsByTournament[t.id] ?? []} />
           </div>
         ))}
       </section>
