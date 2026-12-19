@@ -850,6 +850,24 @@ export type Database = {
         }
         Relationships: []
       }
+      tournament_registration_roster_snapshots: {
+        Row: { attempt_number: number; captain_user_id: string; captured_at: string; id: string; registration_id: string; team_id: string | null; tournament_id: string }
+        Insert: { attempt_number: number; captain_user_id: string; captured_at?: string; id?: string; registration_id: string; team_id?: string | null; tournament_id: string }
+        Update: { attempt_number?: number; captain_user_id?: string; captured_at?: string; id?: string; registration_id?: string; team_id?: string | null; tournament_id?: string }
+        Relationships: []
+      }
+      tournament_registration_roster_snapshot_members: {
+        Row: { captured_at: string; roster_role: string; snapshot_id: string; source_joined_at: string | null; user_id: string }
+        Insert: { captured_at?: string; roster_role: string; snapshot_id: string; source_joined_at?: string | null; user_id: string }
+        Update: { captured_at?: string; roster_role?: string; snapshot_id?: string; source_joined_at?: string | null; user_id?: string }
+        Relationships: []
+      }
+      tournament_manual_coin_credits: {
+        Row: { amount: number; created_at: string; created_by: string; id: string; recipient_user_id: string; registration_id: string; status: string; tournament_id: string; wallet_transaction_id: string }
+        Insert: { amount: number; created_at?: string; created_by: string; id?: string; recipient_user_id: string; registration_id: string; status?: string; tournament_id: string; wallet_transaction_id: string }
+        Update: { amount?: number; created_at?: string; created_by?: string; id?: string; recipient_user_id?: string; registration_id?: string; status?: string; tournament_id?: string; wallet_transaction_id?: string }
+        Relationships: []
+      }
       tournament_registrations: {
         Row: {
           id: string
@@ -1234,6 +1252,10 @@ export type Database = {
           p_tournament_id: string
         }
         Returns: string
+      }
+      admin_add_tournament_coins: {
+        Args: { p_amount: number; p_recipient_user_id: string; p_registration_id: string; p_tournament_id: string }
+        Returns: Json
       }
       admin_save_tournament: {
         Args: { p_data: Json; p_id: string }
