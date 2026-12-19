@@ -1,6 +1,16 @@
--- Task 3 follow-up: allow a confirmed solo registration to award Coins to its registered user without a roster snapshot.
--- Team registrations still require the complete, immutable registration-time snapshot.
--- No payout amounts, wallet transaction behavior, audit history, or other security checks change.
+-- DRAFT - NOT APPLIED. Do not run on Production without explicit approval.
+-- Task 3 fix: solo registrations could never receive manual tournament Coins because
+-- admin_add_tournament_coins demanded a roster snapshot before reaching its solo-user rule.
+-- Solo registrations created before the snapshot trigger existed have no snapshot at all.
+--
+-- Changes (everything else in the function is byte-for-byte the reviewed Task 3 version):
+--   * team_id IS NULL  -> solo path: tournament must be 'solo', reserved_slots = 1, and the
+--                         recipient must be the registered user. No snapshot is consulted.
+--   * team_id NOT NULL -> the existing snapshot checks, unchanged and still fail-closed.
+-- Unchanged on purpose: admin AAL2 gate, amount validation, confirmed-only rule, advisory lock,
+-- one-credit-per-player-per-tournament, wallet row lock, ledger/audit/notification inserts, the
+-- tournament-payout reference namespace (keeps awards out of reconciliation), and grants.
+-- Requires 20261219133943 and 20261219134032 to be applied. Signature is unchanged.
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.admin_add_tournament_coins(
@@ -22,6 +32,7 @@ DECLARE
   v_snapshot_member_count integer;
   v_snapshot_has_captain boolean;
   v_snapshot_has_recipient boolean;
+  v_tournament_type text;
   v_credit public.tournament_manual_coin_credits%ROWTYPE;
   v_wallet public.wallets%ROWTYPE;
   v_amount bigint;
@@ -57,10 +68,21 @@ BEGIN
   END IF;
 
   IF v_registration.team_id IS NULL THEN
+    -- Solo path. A solo registration has no roster: its own user_id is the exact registered
+    -- identity (active registration identity is immutable). No snapshot is required, and the
+    -- live team_members table is never consulted. Fail closed if a team-less registration
+    -- sits in a non-solo tournament, because its roster would then be unknown.
+    SELECT t.tournament_type INTO v_tournament_type
+    FROM public.tournaments AS t
+    WHERE t.id = p_tournament_id;
+    IF v_tournament_type IS DISTINCT FROM 'solo' OR v_registration.reserved_slots IS DISTINCT FROM 1 THEN
+      RAISE EXCEPTION 'A registration without a team can only receive Coins in a solo tournament.' USING ERRCODE = '42501';
+    END IF;
     IF p_recipient_user_id IS DISTINCT FROM v_registration.user_id THEN
       RAISE EXCEPTION 'A solo registration may only award Coins to its registered user.' USING ERRCODE = '42501';
     END IF;
   ELSE
+    -- Team path: unchanged. Requires the immutable registration-time roster snapshot.
     SELECT s.* INTO v_snapshot
     FROM public.tournament_registration_roster_snapshots AS s
     WHERE s.registration_id = p_registration_id
@@ -209,6 +231,5 @@ REVOKE ALL ON FUNCTION public.admin_add_tournament_coins(uuid, uuid, uuid, numer
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.admin_add_tournament_coins(uuid, uuid, uuid, numeric)
   TO authenticated;
-
 
 COMMIT;

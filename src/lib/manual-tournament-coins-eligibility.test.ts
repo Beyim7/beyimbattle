@@ -58,6 +58,8 @@ test("database RPC skips snapshots only for the registered solo user and retains
   assert.ok(atomicWalletStart > eligibilityStart);
   const eligibility = migration.slice(eligibilityStart, atomicWalletStart);
 
+  assert.match(eligibility, /v_tournament_type IS DISTINCT FROM 'solo'/);
+  assert.match(eligibility, /v_registration\.reserved_slots IS DISTINCT FROM 1/);
   assert.match(eligibility, /p_recipient_user_id IS DISTINCT FROM v_registration\.user_id/);
   assert.match(eligibility, /ELSE[\s\S]*SELECT s\.\* INTO v_snapshot/);
   assert.match(eligibility, /No immutable roster snapshot exists for this registration/);
@@ -70,11 +72,13 @@ test("database RPC skips snapshots only for the registered solo user and retains
   );
   const functionMarker = "CREATE OR REPLACE FUNCTION public.admin_add_tournament_coins(";
   const originalFunctionStart = original.indexOf(functionMarker);
-  const originalSnapshotStart = original.indexOf("SELECT s.* INTO v_snapshot", originalFunctionStart);
+  const originalBodyStart = original.indexOf("BEGIN\n", originalFunctionStart);
+  const originalSnapshotStart = original.indexOf("SELECT s.* INTO v_snapshot", originalBodyStart);
   const migrationFunctionStart = migration.indexOf(functionMarker);
+  const migrationBodyStart = migration.indexOf("BEGIN\n", migrationFunctionStart);
   assert.equal(
-    migration.slice(migrationFunctionStart, eligibilityStart).replace(/\s+/g, " ").trim(),
-    original.slice(originalFunctionStart, originalSnapshotStart).replace(/\s+/g, " ").trim(),
+    migration.slice(migrationBodyStart, eligibilityStart).replace(/\s+/g, " ").trim(),
+    original.slice(originalBodyStart, originalSnapshotStart).replace(/\s+/g, " ").trim(),
   );
 
   const originalWalletStart = original.indexOf("PERFORM pg_catalog.pg_advisory_xact_lock");
