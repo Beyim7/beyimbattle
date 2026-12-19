@@ -22,6 +22,7 @@ import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { LocalDateTimeInput } from "@/components/ui/local-date-time-input";
 import type { Tables } from "@/types/database";
 import { TournamentSlotAdminPanel } from "@/components/admin/tournament-slot-admin-panel";
+import { ManualTournamentCoins, type ManualCoinCreditHistory, type ManualCoinPlayer, type ManualCoinRegistration } from "@/components/admin/manual-tournament-coins";
 
 function toPktInputValue(iso?: string, offsetHours = 0) {
   return isoToPktInputValue(iso ? iso : new Date(Date.now() + offsetHours * 3600_000));
@@ -31,10 +32,18 @@ export function TournamentsAdminClient({
   tournaments,
   confirmedByTournament,
   slotRegistrationsByTournament,
+  registrationsByTournament,
+  playersByTournament,
+  manualCreditsByTournament,
+  walletBalancesByUser,
 }: {
   tournaments: Tables<"tournaments">[];
   confirmedByTournament: Record<string, { userId: string; label: string }[]>;
   slotRegistrationsByTournament: Record<string, { registrationId: string; label: string; registrationStatus: string; slotNumber: number | null }[]>;
+  registrationsByTournament: Record<string, ManualCoinRegistration[]>;
+  playersByTournament: Record<string, ManualCoinPlayer[]>;
+  manualCreditsByTournament: Record<string, ManualCoinCreditHistory[]>;
+  walletBalancesByUser: Record<string, number>;
 }) {
   const supabase = createClient();
   const router = useRouter();
@@ -588,6 +597,14 @@ export function TournamentsAdminClient({
               >
                 Distribute Prize
               </Button>
+              <ManualTournamentCoins
+                tournamentId={t.id}
+                tournamentTitle={t.title}
+                registrations={registrationsByTournament[t.id] ?? []}
+                players={playersByTournament[t.id] ?? []}
+                credits={manualCreditsByTournament[t.id] ?? []}
+                walletBalances={walletBalancesByUser}
+              />
               {t.status !== "cancelled" && (
                 <Button
                   size="sm"

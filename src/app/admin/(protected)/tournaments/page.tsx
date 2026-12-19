@@ -1,69 +1,162 @@
 import { createClient } from "@/lib/supabase/server";
 import { TournamentsAdminClient } from "@/components/admin/tournaments-admin-client";
+import type { ManualCoinCreditHistory, ManualCoinPlayer, ManualCoinRegistration } from "@/components/admin/manual-tournament-coins";
 
-export const metadata = {
-  title: "Admin Tournaments",
-};
-
+export const metadata = { title: "Admin Tournaments" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminTournamentsPage() {
   const supabase = await createClient();
-
-  const [{ data: tournaments }, { data: regs }] = await Promise.all([
-    supabase
-      .from("tournaments")
-      .select("*")
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("tournament_registrations")
-      .select("id, tournament_id, user_id, team_id, registration_status, slot_number, teams(name)")
-      .in("registration_status", ["pending", "confirmed"]),
+  const [{ data: tournaments }, { data: regs }, { data: creditRows }] = await Promise.all([
+    supabase.from("tournaments").select("*").order("created_at", { ascending: false }),
+    supabase.from("tournament_registrations")
+      .select("id, tournament_id, user_id, team_id, registration_status, reserved_slots, paid_amount, registered_at, slot_number, teams(id, name)")
+      .in("registration_status", ["pending", "confirmed"])
+      .order("registered_at", { ascending: true }),
+    supabase.from("tournament_manual_coin_credits").select("*").order("created_at", { ascending: false }),
   ]);
 
-  const userIds = Array.from(new Set((regs ?? []).map((r) => r.user_id)));
-  const { data: profiles } =
-    userIds.length > 0
-      ? await supabase
-          .from("profiles")
-          .select("id, username, pubg_player_name")
-          .in("id", userIds)
-      : { data: [] };
+  const registrationRows = regs ?? [];
+  const registrationIds = registrationRows.map((registration) => registration.id);
+  const { data: snapshots } = registrationIds.length > 0
+    ? await supabase.from("tournament_registration_roster_snapshots")
+        .select("id, registration_id, attempt_number")
+        .in("registration_id", registrationIds)
+        .order("attempt_number", { ascending: false })
+    : { data: [] };
+  const latestSnapshotByRegistration = new Map<string, string>();
+  for (const snapshot of snapshots ?? []) {
+    if (!latestSnapshotByRegistration.has(snapshot.registration_id)) {
+      latestSnapshotByRegistration.set(snapshot.registration_id, snapshot.id);
+    }
+  }
+  const snapshotIds = Array.from(latestSnapshotByRegistration.values());
+  const { data: snapshotMembers } = snapshotIds.length > 0
+    ? await supabase.from("tournament_registration_roster_snapshot_members")
+        .select("snapshot_id, user_id, roster_role")
+        .in("snapshot_id", snapshotIds)
+    : { data: [] };
+  const membersBySnapshot = new Map<string, { user_id: string; roster_role: string }[]>();
+  for (const member of snapshotMembers ?? []) {
+    const members = membersBySnapshot.get(member.snapshot_id) ?? [];
+    members.push({ user_id: member.user_id, roster_role: member.roster_role });
+    membersBySnapshot.set(member.snapshot_id, members);
+  }
 
-  const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
+  const userIds = Array.from(new Set([
+    ...registrationRows.map((registration) => registration.user_id),
+    ...(snapshotMembers ?? []).map((member) => member.user_id),
+    ...(creditRows ?? []).map((credit) => credit.recipient_user_id),
+  ]));
+  const { data: profiles } = userIds.length > 0
+    ? await supabase.from("profiles").select("id, username, pubg_player_name, pubg_uid").in("id", userIds)
+    : { data: [] };
+  const profileMap = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
+  const creditTransactionIds = Array.from(new Set((creditRows ?? []).map((credit) => credit.wallet_transaction_id)));
+  const [{ data: creditTransactions }, { data: wallets }] = await Promise.all([
+    creditTransactionIds.length > 0
+      ? supabase.from("wallet_transactions").select("id, reference, status, created_at").in("id", creditTransactionIds)
+      : { data: [] },
+    userIds.length > 0
+      ? supabase.from("wallets").select("user_id, balance").in("user_id", userIds)
+      : { data: [] },
+  ]);
+  const transactionsById = new Map((creditTransactions ?? []).map((transaction) => [transaction.id, transaction]));
+  const walletBalancesByUser = Object.fromEntries((wallets ?? []).map((wallet) => [wallet.user_id, wallet.balance]));
 
   const confirmedByTournament: Record<string, { userId: string; label: string }[]> = {};
   const slotRegistrationsByTournament: Record<string, { registrationId: string; label: string; registrationStatus: string; slotNumber: number | null }[]> = {};
-
-  for (const r of regs ?? []) {
-    const p = profileMap.get(r.user_id);
-    const tm = r.teams as unknown as { name: string } | null;
-    const label = tm
-      ? `${tm.name} (Capt: @${p?.username ?? r.user_id.slice(0, 6)})`
-      : `${p?.pubg_player_name || p?.username || r.user_id.slice(0, 6)}`;
-    slotRegistrationsByTournament[r.tournament_id] ??= [];
-    slotRegistrationsByTournament[r.tournament_id].push({ registrationId: r.id, label, registrationStatus: r.registration_status, slotNumber: r.slot_number });
-    if (r.registration_status === "confirmed") {
-      confirmedByTournament[r.tournament_id] ??= [];
-      confirmedByTournament[r.tournament_id].push({ userId: r.user_id, label });
+  const registrationsByTournament: Record<string, ManualCoinRegistration[]> = {};
+  const playersByTournament: Record<string, ManualCoinPlayer[]> = {};
+  for (const registration of registrationRows) {
+    const profile = profileMap.get(registration.user_id);
+    const team = registration.teams as unknown as { id: string; name: string } | null;
+    const label = team
+      ? `${team.name} (Capt: @${profile?.username ?? registration.user_id.slice(0, 6)})`
+      : `${profile?.pubg_player_name || profile?.username || registration.user_id.slice(0, 6)}`;
+    slotRegistrationsByTournament[registration.tournament_id] ??= [];
+    slotRegistrationsByTournament[registration.tournament_id].push({
+      registrationId: registration.id,
+      label,
+      registrationStatus: registration.registration_status,
+      slotNumber: registration.slot_number,
+    });
+    if (registration.registration_status === "confirmed") {
+      confirmedByTournament[registration.tournament_id] ??= [];
+      confirmedByTournament[registration.tournament_id].push({ userId: registration.user_id, label });
     }
+
+    const common = {
+      registrationId: registration.id,
+      userId: registration.user_id,
+      teamId: registration.team_id,
+      teamName: team?.name ?? null,
+      username: profile?.username ?? "",
+      pubgPlayerName: profile?.pubg_player_name ?? "",
+      pubgUid: profile?.pubg_uid ?? "",
+      slotNumber: registration.slot_number,
+      registrationStatus: registration.registration_status,
+      reservedSlots: registration.reserved_slots,
+      paidAmount: registration.paid_amount,
+      registeredAt: registration.registered_at,
+    };
+    registrationsByTournament[registration.tournament_id] ??= [];
+    registrationsByTournament[registration.tournament_id].push({
+      ...common,
+      hasRosterSnapshot: latestSnapshotByRegistration.has(registration.id),
+    });
+
+    const snapshotId = latestSnapshotByRegistration.get(registration.id);
+    const members = snapshotId ? membersBySnapshot.get(snapshotId) ?? [] : [];
+    for (const [recipientId, rosterRole] of new Map(members.map((member) => [member.user_id, member.roster_role]))) {
+      const recipientProfile = profileMap.get(recipientId);
+      playersByTournament[registration.tournament_id] ??= [];
+      playersByTournament[registration.tournament_id].push({
+        ...common,
+        userId: recipientId,
+        playerRole: registration.team_id
+          ? recipientId === registration.user_id ? `Registered user · ${rosterRole}` : rosterRole
+          : "Solo player",
+        username: recipientProfile?.username ?? "",
+        pubgPlayerName: recipientProfile?.pubg_player_name ?? "",
+        pubgUid: recipientProfile?.pubg_uid ?? "",
+      });
+    }
+  }
+
+  const manualCreditsByTournament: Record<string, ManualCoinCreditHistory[]> = {};
+  for (const credit of creditRows ?? []) {
+    const transaction = transactionsById.get(credit.wallet_transaction_id);
+    manualCreditsByTournament[credit.tournament_id] ??= [];
+    manualCreditsByTournament[credit.tournament_id].push({
+      id: credit.id,
+      tournament_id: credit.tournament_id,
+      registration_id: credit.registration_id,
+      recipient_user_id: credit.recipient_user_id,
+      amount: Number(credit.amount),
+      status: credit.status,
+      wallet_transaction_id: credit.wallet_transaction_id,
+      created_at: credit.created_at,
+      transaction_reference: transaction?.reference ?? null,
+      transaction_status: transaction?.status ?? null,
+      transaction_created_at: transaction?.created_at ?? null,
+    });
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-black uppercase tracking-tight">
-          Tournament Management
-        </h1>
-        <p className="mt-1 text-sm text-arena-muted">
-          Create lobbies, control registration windows, upload banners, cancel with refunds, and distribute PKR prizes.
-        </p>
+        <h1 className="font-display text-3xl font-black uppercase tracking-tight">Tournament Management</h1>
+        <p className="mt-1 text-sm text-arena-muted">Create lobbies, control registration windows, upload banners, cancel with refunds, and distribute PKR prizes or manual Coins.</p>
       </div>
-
       <TournamentsAdminClient
         tournaments={tournaments ?? []}
         confirmedByTournament={confirmedByTournament}
         slotRegistrationsByTournament={slotRegistrationsByTournament}
+        registrationsByTournament={registrationsByTournament}
+        playersByTournament={playersByTournament}
+        manualCreditsByTournament={manualCreditsByTournament}
+        walletBalancesByUser={walletBalancesByUser}
       />
     </div>
   );
