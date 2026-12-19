@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { TournamentsAdminClient } from "@/components/admin/tournaments-admin-client";
 import type { ManualCoinCreditHistory, ManualCoinPlayer, ManualCoinRegistration } from "@/components/admin/manual-tournament-coins";
+import { resolveManualCoinEligibleMembers } from "@/lib/manual-tournament-coins-eligibility";
 
 export const metadata = { title: "Admin Tournaments" };
 export const dynamic = "force-dynamic";
@@ -107,15 +108,21 @@ export default async function AdminTournamentsPage() {
     });
 
     const snapshotId = latestSnapshotByRegistration.get(registration.id);
-    const members = snapshotId ? membersBySnapshot.get(snapshotId) ?? [] : [];
-    for (const [recipientId, rosterRole] of new Map(members.map((member) => [member.user_id, member.roster_role]))) {
+    const snapshotMembers = snapshotId ? membersBySnapshot.get(snapshotId) ?? [] : [];
+    const eligibleMembers = resolveManualCoinEligibleMembers({
+      teamId: registration.team_id,
+      registeredUserId: registration.user_id,
+      hasRosterSnapshot: snapshotId !== undefined,
+      snapshotMembers,
+    });
+    for (const { userId: recipientId, rosterRole } of eligibleMembers) {
       const recipientProfile = profileMap.get(recipientId);
       playersByTournament[registration.tournament_id] ??= [];
       playersByTournament[registration.tournament_id].push({
         ...common,
         userId: recipientId,
         playerRole: registration.team_id
-          ? recipientId === registration.user_id ? `Registered user · ${rosterRole}` : rosterRole
+          ? recipientId === registration.user_id ? `Registered user · ${rosterRole ?? "member"}` : rosterRole ?? "member"
           : "Solo player",
         username: recipientProfile?.username ?? "",
         pubgPlayerName: recipientProfile?.pubg_player_name ?? "",

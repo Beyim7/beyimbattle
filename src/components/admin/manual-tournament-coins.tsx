@@ -240,7 +240,7 @@ export function ManualTournamentCoins({
               placeholder="PUBG name, PUBG UID, username, team, status or slot"
             />
           </div>
-          <p className="text-[10px] text-arena-muted">{tournamentTitle} · Active registrations are listed; only confirmed registrations can receive Coins. Only players captured in each registration&apos;s snapshot are listed; no live team roster, team wallet, or automatic team split is used.</p>
+          <p className="text-[10px] text-arena-muted">{tournamentTitle} · Active registrations are listed; only confirmed registrations can receive Coins. Solo registrations list only the registered user; team players must come from the immutable registration-time snapshot. No live team roster, team wallet, or automatic team split is used.</p>
           <div className="overflow-x-auto rounded border border-arena-border">
             <table className="w-full min-w-[1050px] text-left text-xs">
               <caption className="sr-only">Manual tournament Coins distribution to registered players</caption>
@@ -267,12 +267,14 @@ export function ManualTournamentCoins({
                       </th>
                     </tr>
                   )}
-                  {(!group.hasRosterSnapshot || group.players.length === 0) && (
+                  {(group.players.length === 0 || (group.teamId !== null && !group.hasRosterSnapshot)) && (
                     <tr>
                       <td colSpan={7} className="px-3 py-3 text-[10px] text-amber-200">
-                        {group.hasRosterSnapshot
-                          ? "This registration has no roster members in its snapshot; no Coins can be credited."
-                          : `No registration-time roster snapshot is available for this ${group.teamId ? "team" : "solo"} registration; no players are eligible for Coins.`}
+                        {group.teamId === null
+                          ? "No registered user is available for this solo registration."
+                          : group.hasRosterSnapshot
+                            ? "This team registration has no roster members in its snapshot; no Coins can be credited."
+                            : "No registration-time roster snapshot is available for this team registration; no players are eligible for Coins."}
                       </td>
                     </tr>
                   )}
@@ -348,7 +350,7 @@ export function ManualTournamentCoins({
               )}
             </table>
           </div>
-          <p className="text-[10px] text-arena-muted">Each credit is an individual wallet transaction and audit entry. The server enforces AAL2, confirmed registration, membership in the immutable registration-time roster, whole safe-integer amounts, and one credit per player per tournament; wallet changes and history commit atomically.</p>
+          <p className="text-[10px] text-arena-muted">Each credit is an individual wallet transaction and audit entry. The server enforces AAL2, confirmed registration, the registered account for solo entries or immutable snapshot membership for teams, whole safe-integer amounts, and one credit per player per tournament; wallet changes and history commit atomically.</p>
         </div>
       )}
     </section>
