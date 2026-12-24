@@ -23,6 +23,93 @@ channel("undici:request:create").subscribe(({ request }) => {
   if (request.origin.endsWith(".supabase.co")) { upstream++; pending.add(request); }
 });
 
+function navigation(width) {
+  return width < 1024 ? ".mobile-dock" : 'header nav[aria-label="Primary"]';
+}
+
+// Hold external scripts until the chosen navigation phase. No sleep can
+// guarantee that the server HTML is visible while React is still unavailable.
+async function checkNavigation(browser, width, path, mode) {
+  stage = [width, path, mode].join(" ");
+  const mobile = width < 1024;
+  const page = await browser.newPage({
+    viewport: { width, height: 850 }, isMobile: mobile, hasTouch: mobile,
+    serviceWorkers: "block", javaScriptEnabled: mode !== "disabled",
+  });
+  const documents = [], flights = [], failures = [];
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const native = mode === "early" || mode === "disabled";
+  let held = 0;
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (request.resourceType() === "document" && request.frame() === page.mainFrame()) {
+      documents.push(url.pathname);
+    }
+    if (request.headers().rsc === "1") flights.push(url.pathname);
+  });
+  page.on("pageerror", e => failures.push(e.name));
+  page.on("console", m => { if (m.type() === "error") failures.push("console"); });
+  page.on("response", r => { if (r.status() >= 400) failures.push(r.status()); });
+  page.on("requestfailed", r => {
+    // Chrome blocks Next's script preload in a JS-disabled context by design.
+    if (mode === "disabled" && r.resourceType() === "script" &&
+        r.failure()?.errorText === "csp" && r.url().startsWith(origin + "/_next/static/")) return;
+    if (r.failure()?.errorText !== "net::ERR_ABORTED") failures.push([r.failure()?.errorText,r.resourceType(),new URL(r.url()).pathname]);
+  });
+  await page.route("**/*", async route => {
+    const req = route.request();
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method())) return route.abort();
+    if (mode !== "disabled" && req.resourceType() === "script") {
+      held++;
+      await gate;
+    }
+    await route.continue();
+  });
+  try {
+    await page.goto(origin, { waitUntil: "commit" });
+    const nav = page.locator(navigation(width));
+    const link = nav.locator('a[href="' + path + '"]');
+    await link.waitFor();
+    assert.equal(await nav.getAttribute("data-navigation-ready"), null);
+    assert.equal(await link.getAttribute("href"), path);
+    if (!native) {
+      release();
+      await page.locator(navigation(width) + '[data-navigation-ready="true"]').waitFor();
+    }
+    if (mode !== "disabled") assert.ok(held > 0);
+    const initial = await page.evaluate(() => performance.timeOrigin);
+    const started = performance.now();
+    if (mobile) await link.tap();
+    else if (path === "/leaderboard") await link.press("Enter");
+    else await link.click();
+    await page.waitForURL(origin + path, { waitUntil: "commit" });
+    // A document request starts while the old page can still run scripts.
+    // Keep its truncated Flight stream from hydrating during native navigation.
+    // Release the destination's scripts only once it owns the main frame.
+    if (mode === "early") {
+      release();
+      await page.locator(navigation(width) + '[data-navigation-ready="true"]').waitFor();
+    }
+    if (mode === "disabled") {
+      await page.waitForLoadState("domcontentloaded");
+    } else {
+      await page.locator(path === "/tournaments" ? "input[type=search]" : "select[name=season]").first().waitFor({ state: "attached" });
+    }
+    const elapsed = Math.round(performance.now() - started);
+    if (failures.length) console.log({documents,flights,failures});
+    assert.deepEqual(documents, native ? ["/", path] : ["/"]);
+    assert.deepEqual(flights, native ? [] : [path]);
+    assert.equal(await page.evaluate(() => performance.timeOrigin) !== initial, native);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    assert.deepEqual(failures, []);
+    console.log(stage, "PASS", documents.length, "documents", elapsed, "ms");
+  } finally {
+    release();
+    await page.close();
+  }
+}
+
 async function measure(browser, width) {
   const page = await browser.newPage({ viewport: { width, height: 850 }, serviceWorkers: "block" });
   const failures = [];
@@ -50,14 +137,16 @@ async function measure(browser, width) {
   await page.goto(origin, {waitUntil:"domcontentloaded"});
   await page.locator(".arena-headline").waitFor();
   const heroMs = Math.round(performance.now() - started);
-  await page.waitForTimeout(1800);
+  const nav = navigation(width);
+  await page.locator(nav + '[data-navigation-ready="true"]').waitFor();
+  await page.locator(".arena-stats").waitFor();
   const js = await page.evaluate(()=>performance.getEntriesByType("resource")
     .filter(e=>new URL(e.name).pathname.endsWith(".js")).reduce((sum,e)=>sum+e.decodedBodySize,0));
   console.log({width,heroMs,js,rsc,upstream});
   assert.equal(rsc, 0, "idle links must not fetch other routes");
   const liveFeed = [];
   const samples = { events:[], ranks:[], home:[] };
-  const nav = width < 1024 ? ".mobile-dock" : "header nav";
+
   for (let i=0;i<3;i++) {
     for(const [key,path,selector] of [
       ["events","/tournaments","input[type=search]"],
@@ -180,7 +269,17 @@ async function main() {
   await require("next/dist/cli/next-start").nextStart({hostname:"127.0.0.1",port});
   const browser = await chromium.launch({channel:"chrome"});
   try {
-    for (const width of [390,1280]) await measure(browser,width);
+    if (process.argv.includes("--hydration")) {
+      for (const width of [1280, 390, 375, 430, 768]) {
+        for (const mode of [1280, 390].includes(width) ? ["early", "disabled", "hydrated"] : ["hydrated"]) {
+          for (const path of ["/tournaments", "/leaderboard"]) {
+            await checkNavigation(browser, width, path, mode);
+          }
+        }
+      }
+    } else {
+      for (const width of [390,1280]) await measure(browser,width);
+    }
   } finally { await browser.close(); }
 }
-main().then(()=>process.exit(0),err=>{console.error({stage,pending:pending.size,recent},err.name,err.message.split("\n")[0]);process.exit(1)});
+main().then(()=>process.exit(0),err=>{console.error({stage,pending:pending.size,recent},err.name,err.message.slice(0,260));process.exit(1)});

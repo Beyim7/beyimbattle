@@ -7,6 +7,14 @@ import {
   Medal, Shield, Swords, Trophy, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 
+// React attaches this stable ref in the commit that activates the Link handlers.
+// No server marker, state update, or gating of native anchor behavior.
+export function markNavigationReady(node: HTMLElement | null) {
+  if (!node) return;
+  node.dataset.navigationReady = "true";
+  return () => { delete node.dataset.navigationReady; };
+}
+
 type Tab = [string, string, LucideIcon];
 const arena: Tab[] = [
   ["/", "Home", House], ["/tournaments", "Events", Swords],
@@ -35,7 +43,7 @@ export function MobileDock({ admin, unread, signedIn }: { signedIn: boolean; adm
   const tabs = admin && (path === "/admin" || path.startsWith("/admin/")) ? staff
     : path === "/dashboard" || path.startsWith("/dashboard/") ? player : arena;
   return (
-    <nav aria-label="Quick access" className="mobile-dock">
+    <nav ref={markNavigationReady} aria-label="Quick access" className="mobile-dock">
       {tabs.map(([href, label, icon]) => {
         const active = path === href || (href === "/tournaments" && path.startsWith("/tournaments/"));
         const target = !signedIn && href.startsWith("/dashboard") ? "/login?next=" + encodeURIComponent(href) : href;

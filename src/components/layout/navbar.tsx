@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "@/components/ui/app-link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, X, Bell, Shield, LogOut, Wallet, Download } from "lucide-react";
 import { useInstallApp } from "@/components/pwa/install-app-provider";
 import { BrandLogo } from "@/components/brand-logo";
-import { MobileDock } from "./mobile-dock";
+import { MobileDock, markNavigationReady } from "./mobile-dock";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn, formatPkr } from "@/lib/utils";
 
@@ -133,7 +133,7 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:px-6 sm:py-3.5 lg:px-8">
         <BrandLogo href="/" />
 
-        <nav aria-label="Primary" className="hidden shrink-0 items-center gap-4 xl:flex 2xl:gap-6">
+        <nav ref={markNavigationReady} aria-label="Primary" className="hidden shrink-0 items-center gap-4 xl:flex 2xl:gap-6">
           {PUBLIC_LINKS.map((item) => {
             const active = isCurrent(item.href);
             return (
@@ -154,6 +154,9 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
           })}
         </nav>
 
+        {/* Keep both primary link groups in the first hydration pass. React can
+            hydrate the account tools independently in this nested boundary. */}
+        <Suspense fallback={null}>
         <div className="hidden items-center gap-3 xl:flex">
           {viewer ? (
             <>
@@ -241,6 +244,7 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
+        </Suspense>
       </div>
 
       {mobileOpen && (
