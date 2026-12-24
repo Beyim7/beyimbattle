@@ -1,7 +1,34 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
+
+export function FilterForm({ action, className, children }: {
+  action: "/tournaments" | "/leaderboard"; className: string; children: ReactNode;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <form action={action} method="get" className={className} aria-busy={pending}
+      onSubmit={event => {
+        event.preventDefault();
+        if (pending) return;
+        const query = new URLSearchParams();
+        new FormData(event.currentTarget).forEach((value, key) => {
+          if (typeof value === "string" && value) query.append(key, value);
+        });
+        const href = action + (query.size ? "?" + query : "");
+        start(() => {
+          if (href === location.pathname + location.search) router.refresh();
+          else router.push(href);
+        });
+      }}>
+      {children}
+      {pending && <span role="status" className="sr-only">Updating results</span>}
+    </form>
+  );
+}
 
 // Keep one GET form for desktop and mobile so links, history and reset stay in sync.
 export function FilterPanel({ children, active }: { children: ReactNode; active: number }) {

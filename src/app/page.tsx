@@ -1,10 +1,12 @@
+import { navigationRead } from "@/lib/navigation-read";
+import { Suspense } from "react";
 import { TournamentCard } from "@/components/tournaments/tournament-card";
 import { ListingRefresh } from "@/components/tournaments/listing-refresh";
 import { getViewerContext } from "@/lib/auth";
 import { LocalTime } from "@/components/ui/local-time";
 import { nextListingChange, homeSchedule, homeTournaments } from "@/lib/home-tournaments";
 import { failed } from "@/lib/query-status";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import Image from "next/image";
 import {
   ArrowRight,
@@ -23,73 +25,17 @@ import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
+// Commit the hero and navigation independently of the live feed. Only the
+// current request shares the tournament query between the spotlight and cards.
 export default async function HomePage() {
   const supabase = await createClient();
 
   const now = new Date().toISOString();
-  const [
-    viewer,
-    active,
-    schedule,
-    { data: topLeaderboard, error: topLeaderboardError },
-    { data: platformSettings, error: platformSettingsError },
-    { count: playerCount, error: playerCountError },
-    { data: teams, error: teamCountError },
-    { count: completedMatchesCount, error: completedMatchesCountError },
-  ] = await Promise.all([
-    getViewerContext(),
-    homeTournaments(supabase, now).catch(() => null),
-    homeSchedule(supabase, now).catch(() => null),
-    supabase
-      .from("leaderboard_entries")
-      .select("id,display_name,mode,kills,total_points,tournaments!inner(slug)")
-      .neq("tournaments.status", "draft")
-      .order("total_points", { ascending: false })
-      .order("wins", { ascending: false })
-      .order("kills", { ascending: false })
-      .order("id")
-      .limit(6),
-    supabase.from("platform_settings").select("featured_announcement").eq("id", true).maybeSingle(),
-    supabase
-      .from("public_profiles")
-      .select("id", { count: "exact", head: true }),
-    supabase.from("public_team_count").select("team_count").single(),
-    supabase
-      .from("public_match_schedule")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "completed"),
-  ]);
-
-  failed("announcement", platformSettingsError);
-  failed("players", playerCountError);
-  failed("team count", teamCountError);
-  failed("completed matches", completedMatchesCountError);
-  const tournamentsError = active ? null : { code: "unavailable" };
-  const upcomingMatchesError = active && schedule ? null : { code: "unavailable" };
-  const tournaments = active?.data ?? [];
-  const eligible = new Set(tournaments.map(t => t.id));
-  const upcomingMatches = schedule?.data.filter(m => eligible.has(m.tournament_id)).slice(0, 6);
-  const liveTournaments = tournaments.filter(t => t.status === "ongoing").slice(0, 12);
-  const upcoming = tournaments.filter(t => t.status !== "ongoing");
-  const featuredTournaments = upcoming.slice(0, 3);
-  const spotlight = liveTournaments[0] ?? upcoming.reduce<typeof upcoming[number] | undefined>(
-    (first, t) => !first || Date.parse(t.tournament_starts_at) < Date.parse(first.tournament_starts_at) ? t : first, undefined
-  );
-  const rendered = Date.parse(now);
-  const totalPrizePool = active?.data.reduce(
-    (sum, t) => sum + Number(t.prize_pool ?? 0),
-    0
-  );
+  const tournaments = homeTournaments(supabase, now).catch(() => null);
 
   return (
     <main className="arena-home">
-      <ListingRefresh rendered={rendered} at={nextListingChange(tournaments, rendered)} />
-      {platformSettings?.featured_announcement && (
-        <div className="border-b border-brand/30 bg-brand/10 px-4 py-2 text-center text-xs font-semibold text-brand">
-          {platformSettings.featured_announcement}
-        </div>
-      )}
-
+      <Suspense fallback={null}><Announcement /></Suspense>
       {/* CINEMATIC HERO */}
       <section className="home-hero relative isolate overflow-hidden border-b border-arena-border bg-arena-bg">
         <div className="arena-hero-art">
@@ -108,9 +54,9 @@ export default async function HomePage() {
               <Link href="/tournaments" className={buttonVariants({variant:"primary",size:"lg",className:"max-sm:w-full"})}>
                 Find a tournament <ArrowRight className="size-4" />
               </Link>
-              <Link href={viewer.user ? "/dashboard/tournaments" : "/register"} className={buttonVariants({variant:"secondary",size:"lg",className:"max-sm:w-full"})}>
-                {viewer.user ? "My tournaments" : "Join the Zone"} <ArrowUpRight className="size-4" />
-              </Link>
+              <Suspense fallback={<span className="h-12 w-44 max-sm:w-full" />}>
+                <AccountAction />
+              </Suspense>
             </div>
             <div className="hero-resources mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-arena-text/85">
               <Link href="/rules" className="inline-flex items-center gap-1.5 hover:text-brand">
@@ -124,21 +70,9 @@ export default async function HomePage() {
               </Link>
             </div>
           </div>
-          {spotlight && (
-            <Link href={"/tournaments/"+spotlight.slug}
-              className="spotlight group flex min-w-0 items-center justify-between gap-4 border border-white/20 border-l-2 border-l-brand bg-arena-bg/85 p-4 backdrop-blur-sm transition-colors hover:border-brand sm:max-w-sm lg:w-80">
-              <div className="min-w-0">
-                <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-brand">
-                  {spotlight.status === "ongoing" ? "Live now" : "Next up"} &middot; {spotlight.tournament_type}
-                </p>
-                <p className="mt-1 truncate font-display text-xl font-bold uppercase">{spotlight.title}</p>
-                <p className="text-xs text-arena-text/80">
-                  {spotlight.status === "ongoing" ? "Started " : "Starts "}<LocalTime value={spotlight.tournament_starts_at} />
-                </p>
-              </div>
-              <ArrowUpRight className="size-6 shrink-0 text-brand transition-transform group-hover:-translate-y-1" />
-            </Link>
-          )}
+          <Suspense fallback={null}>
+            <Spotlight request={tournaments} />
+          </Suspense>
         </div>
       </section>
 
@@ -151,6 +85,113 @@ export default async function HomePage() {
         ))}
       </nav>
 
+      <Suspense fallback={<div className="min-h-screen px-4 py-10 text-center text-sm text-arena-muted" role="status">Loading live events...</div>}>
+        <HomeFeed supabase={supabase} now={now} tournamentsRequest={tournaments} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function AccountAction() {
+  const viewer = await getViewerContext();
+  return (
+    <Link href={viewer.user ? "/dashboard/tournaments" : "/register"} className={buttonVariants({variant:"secondary",size:"lg",className:"max-sm:w-full"})}>
+      {viewer.user ? "My tournaments" : "Join the Zone"} <ArrowUpRight className="size-4" />
+    </Link>
+  );
+}
+
+async function Announcement() {
+  const db = await createClient();
+  const { data, error } = await navigationRead(signal => db.from("platform_settings")
+    .select("featured_announcement").eq("id", true).abortSignal(signal).maybeSingle());
+  if (failed("announcement", error) || !data?.featured_announcement) return null;
+  return (
+    <div className="border-b border-brand/30 bg-brand/10 px-4 py-2 text-center text-xs font-semibold text-brand">
+      {data.featured_announcement}
+    </div>
+  );
+}
+
+type Listing = Promise<Awaited<ReturnType<typeof homeTournaments>> | null>;
+
+async function Spotlight({ request }: { request: Listing }) {
+  const upcoming = (await request)?.data ?? [];
+  const spotlight = upcoming.find(t => t.status === "ongoing") ?? upcoming.reduce<typeof upcoming[number] | undefined>(
+    (first, t) => !first || Date.parse(t.tournament_starts_at) < Date.parse(first.tournament_starts_at) ? t : first, undefined
+  );
+  if (!spotlight) return null;
+  return (
+    <Link href={"/tournaments/"+spotlight.slug}
+      className="spotlight group flex min-w-0 items-center justify-between gap-4 border border-white/20 border-l-2 border-l-brand bg-arena-bg/85 p-4 backdrop-blur-sm transition-colors hover:border-brand sm:max-w-sm lg:w-80">
+      <div className="min-w-0">
+        <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-brand">
+          {spotlight.status === "ongoing" ? "Live now" : "Next up"} &middot; {spotlight.tournament_type}
+        </p>
+        <p className="mt-1 truncate font-display text-xl font-bold uppercase">{spotlight.title}</p>
+        <p className="text-xs text-arena-text/80">
+          {spotlight.status === "ongoing" ? "Started " : "Starts "}<LocalTime value={spotlight.tournament_starts_at} />
+        </p>
+      </div>
+      <ArrowUpRight className="size-6 shrink-0 text-brand transition-transform group-hover:-translate-y-1" />
+    </Link>
+  );
+}
+
+async function HomeFeed({ supabase, now, tournamentsRequest }: {
+  supabase: Awaited<ReturnType<typeof createClient>>;
+  now: string;
+  tournamentsRequest: Listing;
+}) {
+  const [
+    active,
+    schedule,
+    { data: topLeaderboard, error: topLeaderboardError },
+    { count: playerCount, error: playerCountError },
+    { data: teams, error: teamCountError },
+    { count: completedMatchesCount, error: completedMatchesCountError },
+  ] = await Promise.all([
+    tournamentsRequest,
+    homeSchedule(supabase, now).catch(() => null),
+    navigationRead(signal => supabase
+      .from("leaderboard_entries")
+      .select("id,display_name,mode,kills,total_points,tournaments!inner(slug)")
+      .neq("tournaments.status", "draft")
+      .order("total_points", { ascending: false })
+      .order("wins", { ascending: false })
+      .order("kills", { ascending: false })
+      .order("id")
+      .limit(6).abortSignal(signal)),
+    navigationRead(signal => supabase
+      .from("public_profiles")
+      .select("id", { count: "exact", head: true }).abortSignal(signal)),
+    navigationRead(signal => supabase.from("public_team_count").select("team_count").abortSignal(signal).single()),
+    navigationRead(signal => supabase
+      .from("public_match_schedule")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "completed").abortSignal(signal)),
+  ]);
+
+  failed("players", playerCountError);
+  failed("team count", teamCountError);
+  failed("completed matches", completedMatchesCountError);
+  const tournamentsError = active ? null : { code: "unavailable" };
+  const upcomingMatchesError = active && schedule ? null : { code: "unavailable" };
+  const tournaments = active?.data ?? [];
+  const eligible = new Set(tournaments.map(t => t.id));
+  const upcomingMatches = schedule?.data.filter(m => eligible.has(m.tournament_id)).slice(0, 6);
+  const liveTournaments = tournaments.filter(t => t.status === "ongoing").slice(0, 12);
+  const upcoming = tournaments.filter(t => t.status !== "ongoing");
+  const featuredTournaments = upcoming.slice(0, 3);
+  const rendered = Date.parse(now);
+  const totalPrizePool = active?.data.reduce(
+    (sum, t) => sum + Number(t.prize_pool ?? 0),
+    0
+  );
+
+  return (
+    <>
+      <ListingRefresh rendered={rendered} at={nextListingChange(tournaments, rendered)} />
       {/* TOURNAMENT STATISTICS BAR */}
       <section className="arena-stats border-b border-arena-border bg-arena-surface">
         <div className="mx-auto grid max-w-7xl grid-cols-2 divide-x divide-y divide-arena-border sm:grid-cols-4 sm:divide-y-0">
@@ -446,6 +487,6 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
-    </main>
+    </>
   );
 }

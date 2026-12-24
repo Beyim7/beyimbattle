@@ -3,7 +3,7 @@ import { requestError } from "@/lib/query-status";
 
 import { useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useRouter } from "next/navigation";
 import { Crown, UserMinus, UserPlus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";

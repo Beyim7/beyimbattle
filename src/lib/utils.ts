@@ -6,10 +6,12 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+const pkr = new Intl.NumberFormat("en-PK");
+
 export function formatPkr(amount: number | string | null | undefined): string {
   const num = typeof amount === "string" ? Number(amount) : (amount ?? 0);
   const safe = Number.isFinite(num) ? Math.trunc(num) : 0;
-  return `PKR ${safe.toLocaleString("en-PK")}`;
+  return `PKR ${pkr.format(safe)}`;
 }
 
 export interface TimeParts {

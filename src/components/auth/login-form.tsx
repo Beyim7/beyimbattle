@@ -2,7 +2,7 @@
 import { authDestination } from "@/lib/auth-destination";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";

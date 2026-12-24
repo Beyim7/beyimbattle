@@ -1,7 +1,8 @@
-import Link from "next/link";
+import Image from "next/image";
+import Link from "@/components/ui/app-link";
 import { ArrowUpRight, CalendarClock, Users } from "lucide-react";
 import type { Tables } from "@/types/database";
-import { getPublicStorageUrl } from "@/lib/storage";
+import { getPublicStorageUrl, isStorageBanner } from "@/lib/storage";
 import { registrationLabel } from "@/lib/home-tournaments";
 import { formatPkr, getTournamentStatusLabel } from "@/lib/utils";
 import { Badge, statusToTone } from "@/components/ui/badge";
@@ -19,10 +20,12 @@ export function TournamentCard({ event, now }: { event: Entry; now: number }) {
   const open = status === "registration_open";
   return (
     <Link href={`/tournaments/${event.slug}`} className="group arena-panel-interactive flex min-w-0 flex-col overflow-hidden rounded">
-      <div className="relative isolate aspect-[16/6] overflow-hidden border-b border-arena-border bg-[url('/images/hero-arena.jpg')] bg-cover bg-center">
-        {banner && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={banner} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+      <div className="relative isolate aspect-[16/6] overflow-hidden border-b border-arena-border bg-arena-bg">
+        {banner ? (
+          <Image src={banner} alt="" fill sizes="(min-width: 1280px) 390px, (min-width: 768px) 50vw, 100vw"
+            unoptimized={!isStorageBanner(banner)} className="object-cover" />
+        ) : (
+          <Image src="/images/hero-arena.jpg" fill alt="" sizes="100vw" className="object-cover" />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-arena-surface via-arena-bg/20 to-black/30" />
         <div className="absolute inset-x-4 bottom-3 flex flex-wrap items-center justify-between gap-2">

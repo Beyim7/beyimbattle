@@ -1,3 +1,4 @@
+import { byTeam } from "@/lib/team-index";
 import { failed } from "@/lib/query-status";
 import { requireAdminContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -15,10 +16,10 @@ export default async function AdminUsersPage() {
 
   const [{ data: profiles, error: profilesError }, { data: roles, error: rolesError }, { data: wallets, error: walletsError }, { data: teams, error: teamsError }, { data: members, error: membersError }] =
     await Promise.all([
-      supabase.from("profiles").select("*").order("created_at", { ascending: false }),
+      supabase.from("profiles").select("id, username, full_name, pubg_player_name, pubg_uid").order("created_at", { ascending: false }),
       supabase.from("user_roles").select("user_id, role"),
       supabase.from("wallets").select("user_id, balance, reserved_balance"),
-      supabase.from("teams").select("*").order("created_at", { ascending: false }),
+      supabase.from("teams").select("id, name").order("created_at", { ascending: false }),
       supabase.from("team_members").select("team_id, user_id, member_role"),
     ]);
   if (failed("users read", profilesError || rolesError || walletsError || teamsError || membersError)) {
@@ -33,6 +34,16 @@ export default async function AdminUsersPage() {
     (wallets ?? []).map((w) => [w.user_id, w])
   );
   const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
+
+  const rosters = byTeam(members ?? []);
+  const teamNames = new Map<string, string[]>();
+  for (const team of teams ?? []) {
+    for (const member of rosters.get(team.id) ?? []) {
+      const names = teamNames.get(member.user_id);
+      if (names) names.push(team.name);
+      else teamNames.set(member.user_id, [team.name]);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -55,15 +66,12 @@ export default async function AdminUsersPage() {
             role: roleMap.get(p.id) ?? "player",
             balance: w?.balance ?? 0,
             reserved_balance: w?.reserved_balance ?? 0,
-            teamNames: (teams ?? [])
-              .filter((team) => (members ?? []).some((member) => member.team_id === team.id && member.user_id === p.id))
-              .map((team) => team.name),
+            teamNames: teamNames.get(p.id) ?? [],
           };
         })}
         teams={(teams ?? []).map((t) => ({
           ...t,
-          members: (members ?? [])
-            .filter((m) => m.team_id === t.id)
+          members: (rosters.get(t.id) ?? [])
             .map((m) => ({
               userId: m.user_id,
               role: m.member_role,

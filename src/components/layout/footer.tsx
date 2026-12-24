@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { BrandLogo } from "@/components/brand-logo";
 
 export function Footer() {
@@ -66,7 +66,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link prefetch={false} href="/dashboard" className="hover:text-brand">
+                <Link href="/dashboard" className="hover:text-brand">
                   Player Dashboard
                 </Link>
               </li>

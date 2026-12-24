@@ -12,16 +12,16 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
 import type { Tables } from "@/types/database";
 
-type DepositRow = Tables<"deposit_requests"> & {
+type DepositRow = Pick<Tables<"deposit_requests">, "id" | "amount" | "payment_method" | "status" | "transaction_reference" | "created_at" | "sender_account_reference"> & {
   username: string;
   receiptSignedUrl: string | null;
 };
 
-type WithdrawalRow = Tables<"withdrawal_requests"> & {
+type WithdrawalRow = Pick<Tables<"withdrawal_requests">, "id" | "amount" | "payment_method" | "status" | "recipient_account_details" | "payout_reference" | "created_at"> & {
   username: string;
 };
 
-type TxRow = Tables<"wallet_transactions"> & {
+type TxRow = Pick<Tables<"wallet_transactions">, "id" | "transaction_type" | "amount" | "status" | "balance_after" | "description" | "created_at"> & {
   username: string;
 };
 

@@ -131,10 +131,14 @@ export function MatchesAdminClient({
     setResultsMatch(m);
     const participants = regsByTournament[m.tournament_id] ?? [];
     const init: Record<string, { placement: string; kills: string }> = {};
+    const scoresByRegistration = new Map<string, (typeof existingResults)[number]>();
+    for (const result of existingResults) {
+      if (result.match_id === m.id && !scoresByRegistration.has(result.registration_id)) {
+        scoresByRegistration.set(result.registration_id, result);
+      }
+    }
     participants.forEach((p) => {
-      const prev = existingResults.find(
-        (er) => er.match_id === m.id && er.registration_id === p.registrationId
-      );
+      const prev = scoresByRegistration.get(p.registrationId);
       init[p.registrationId] = {
         placement: String(prev?.placement ?? ""),
         kills: String(prev?.kills ?? ""),

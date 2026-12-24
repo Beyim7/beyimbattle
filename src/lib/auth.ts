@@ -44,12 +44,11 @@ export const getViewerContext = cache(async function getViewerContext(): Promise
     };
   }
 
-  const [{ data: profile, error: profileError }, { data: roleRows, error: roleError }, { data: aalData, error: aalError }, { data: factorData, error: factorError }] =
+  const [{ data: profile, error: profileError }, { data: roleRows, error: roleError }, { data: aalData, error: aalError }] =
     await Promise.all([
       supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
       supabase.from("user_roles").select("role").eq("user_id", user.id),
       supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-      supabase.auth.mfa.listFactors(),
     ]);
 
   if (failed("viewer context", profileError || roleError)) throw new Error("Account unavailable");
@@ -62,11 +61,13 @@ export const getViewerContext = cache(async function getViewerContext(): Promise
         ? "moderator"
         : "player";
 
-  if ((roles.includes("admin") || roles.includes("super_admin")) && (aalError || factorError || !aalData || !factorData)) {
+  if ((roles.includes("admin") || roles.includes("super_admin")) && (aalError || !aalData)) {
     throw new Error("Could not verify administrator MFA. Please retry.");
   }
-  const verifiedTotpCount = (factorData?.totp ?? []).filter(
-    (f) => f.status === "verified"
+  // listFactors() calls getUser() again. Use the same server-verified user
+  // snapshot as the identity check above. The separate AAL check stays mandatory.
+  const verifiedTotpCount = (user.factors ?? []).filter(
+    (f) => f.factor_type === "totp" && f.status === "verified"
   ).length;
 
   return {

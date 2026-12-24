@@ -1,5 +1,8 @@
+import Image from "next/image";
+import { cache } from "react";
+import { viewerWallet } from "@/lib/viewer-wallet";
 import { LocalTime } from "@/components/ui/local-time";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { nextListingChange, registrationLabel } from "@/lib/home-tournaments";
 import { ListingRefresh } from "@/components/tournaments/listing-refresh";
 import { registrationFilter } from "@/lib/my-registrations";
@@ -8,7 +11,7 @@ import { notFound } from "next/navigation";
 import { Calendar, Coins, MapPin, Shield, Trophy, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getViewerContext } from "@/lib/auth";
-import { getPublicStorageUrl } from "@/lib/storage";
+import { getPublicStorageUrl, isStorageBanner } from "@/lib/storage";
 import {
   formatPkr,
   getTournamentStatusLabel,
@@ -18,18 +21,21 @@ import { JoinTournamentPanel } from "@/components/tournaments/join-tournament-pa
 
 export const dynamic = "force-dynamic";
 
+// Metadata and the page share this one viewer-scoped read for the current request.
+const getTournament = cache(async (slug: string) => {
+  const db = await createClient();
+  return await db.from("tournaments")
+    .select("id,slug,title,description,game,map_name,match_type,status,season,tournament_type,banner_url,registration_status,registration_opens_at,registration_closes_at,tournament_starts_at,entry_fee,prize_pool,prize_distribution,registered_slots,total_slots,rules")
+    .eq("slug", slug).maybeSingle();
+});
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("tournaments")
-    .select("title")
-    .eq("slug", slug)
-    .maybeSingle();
+  const { data } = await getTournament(slug);
 
   return {
     title: data?.title ?? "Tournament Details",
@@ -42,21 +48,16 @@ export default async function TournamentDetailsPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const supabase = await createClient();
-  const viewer = await getViewerContext();
-
-  const { data: tournament, error: tournamentError } = await supabase
-    .from("tournaments")
-    .select("*")
-    .eq("slug", slug)
-    .maybeSingle();
+  const [supabase, viewer, { data: tournament, error: tournamentError }] = await Promise.all([
+    createClient(), getViewerContext(), getTournament(slug),
+  ]);
 
   if (failed("tournament", tournamentError)) throw new Error("Tournament unavailable");
   if (!tournament) {
     notFound();
   }
 
-  const [{ data: participants, error: participantError }, { data: matches, error: scheduleError }, { data: lobbySlots, error: lobbySlotsError }] = await Promise.all([
+  const [{ data: participants, error: participantError }, { data: matches, error: scheduleError }, { data: lobbySlots, error: lobbySlotsError }, account] = await Promise.all([
     supabase.rpc("get_tournament_participants", {
       p_tournament_id: tournament.id,
     }),
@@ -66,90 +67,13 @@ export default async function TournamentDetailsPage({
       .eq("tournament_id", tournament.id)
       .order("match_number", { ascending: true }),
     supabase.rpc("get_tournament_slot_availability", { p_tournament_id: tournament.id }),
+    viewer.user ? registrationContext(viewer.user.id, tournament.id, tournament.tournament_type) : null,
   ]);
 
   failed("slot availability", lobbySlotsError);
-  let walletBalance = 0;
-  let activeOwner = false;
-  let existingReg: {
-    id: string;
-    registration_status: string;
-    team_id: string | null;
-    paid_amount: number;
-    slot_number: number | null;
-  } | null = null;
-  let eligibleTeams: {
-    id: string;
-    name: string;
-    memberCount: number;
-    missingUidCount: number;
-  }[] = [];
-
-  if (viewer.user) {
-    const [{ data: wallet, error: walletError }, { data: regs, error: regError }, { data: myTeams, error: teamError }] =
-      await Promise.all([
-        supabase
-          .from("wallets")
-          .select("balance, reserved_balance")
-          .eq("user_id", viewer.user.id)
-          .maybeSingle(),
-        supabase
-          .from("tournament_registrations")
-          .select("id, user_id, registration_status, team_id, paid_amount, slot_number")
-          .eq("tournament_id", tournament.id)
-          .or(await registrationFilter(supabase,viewer.user.id))
-          .in("registration_status", ["pending", "confirmed"]),
-        supabase
-          .from("teams")
-          .select("id, name, leader_id, team_members(user_id)")
-          .eq("leader_id", viewer.user.id),
-      ]);
-
-    if (failed("registration context", walletError || regError || teamError)) throw new Error("Registration unavailable");
-    walletBalance = Math.max(
-      0,
-      (wallet?.balance ?? 0) - (wallet?.reserved_balance ?? 0)
-    );
-
-    const activeReg = (regs ?? [])[0] ?? null;
-    activeOwner = activeReg?.user_id === viewer.user.id;
-    existingReg = activeReg;
-
-    if (myTeams && myTeams.length > 0 && tournament.tournament_type !== "solo") {
-      const memberIds = Array.from(
-        new Set(
-          myTeams.flatMap((tm) =>
-            (tm.team_members as { user_id: string }[]).map((m) => m.user_id)
-          )
-        )
-      );
-      const { data: memberProfiles, error: memberError } =
-        memberIds.length > 0
-          ? await supabase
-              .from("public_profiles")
-              .select("id, pubg_uid")
-              .in("id", memberIds)
-          : { data: [], error: null };
-      if (failed("team profiles", memberError)) throw new Error("Team profiles unavailable");
-      const uidMap = new Map(
-        (memberProfiles ?? []).map((p) => [p.id, Boolean(p.pubg_uid?.trim())])
-      );
-
-      eligibleTeams = myTeams.map((tm) => {
-        const members = tm.team_members as { user_id: string }[];
-        const missingUidCount = members.filter(
-          (m) => !uidMap.get(m.user_id)
-        ).length;
-        return {
-          id: tm.id,
-          name: tm.name,
-          memberCount: members.length,
-          missingUidCount,
-        };
-      });
-    }
-  }
-
+  const { walletBalance, activeOwner, existingReg, eligibleTeams } = account ?? {
+    walletBalance: 0, activeOwner: false, existingReg: null, eligibleTeams: [],
+  };
   const banner = getPublicStorageUrl("tournament-banners", tournament.banner_url);
   const rendered = Date.now();
   const status = registrationLabel(tournament, rendered);
@@ -171,11 +95,15 @@ export default async function TournamentDetailsPage({
       {/* Banner */}
       <div className="arena-panel overflow-hidden rounded">
         {banner ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <Image
             src={banner}
+            priority
+            unoptimized={!isStorageBanner(banner)}
+            width={1280}
+            height={480}
+            sizes="(min-width: 1280px) 1280px, 100vw"
             alt={tournament.title}
-            className="max-h-80 w-full object-cover"
+            className="h-auto max-h-80 w-full object-cover"
           />
         ) : (
           <div className="event-cover border-b border-arena-border bg-gradient-to-r from-brand/15 via-arena-surface to-arena-bg px-6 py-10 sm:px-10">
@@ -397,4 +325,74 @@ export default async function TournamentDetailsPage({
       </div>
     </main>
   );
+}
+
+async function registrationContext(userId: string, id: string, format: string) {
+  const supabase = await createClient();
+  let eligibleTeams: {
+    id: string;
+    name: string;
+    memberCount: number;
+    missingUidCount: number;
+  }[] = [];
+
+  const [{ data: wallet, error: walletError }, { data: regs, error: regError }, { data: myTeams, error: teamError }] =
+    await Promise.all([
+      viewerWallet(userId),
+      registrationFilter(supabase, userId).then(filter => supabase
+        .from("tournament_registrations")
+        .select("id, user_id, registration_status, team_id, paid_amount, slot_number")
+        .eq("tournament_id", id)
+        .or(filter)
+        .in("registration_status", ["pending", "confirmed"])),
+      format === "solo" ? { data: [], error: null } : supabase
+        .from("teams")
+        .select("id, name, leader_id, team_members(user_id)")
+        .eq("leader_id", userId),
+    ]);
+
+  if (failed("registration context", walletError || regError || teamError)) throw new Error("Registration unavailable");
+  const walletBalance = Math.max(
+    0,
+    (wallet?.balance ?? 0) - (wallet?.reserved_balance ?? 0)
+  );
+
+  const activeReg = (regs ?? [])[0] ?? null;
+  const activeOwner = activeReg?.user_id === userId;
+  const existingReg = activeReg;
+
+  if (myTeams && myTeams.length > 0 && format !== "solo") {
+    const memberIds = Array.from(
+      new Set(
+        myTeams.flatMap((tm) =>
+          (tm.team_members as { user_id: string }[]).map((m) => m.user_id)
+        )
+      )
+    );
+    const { data: memberProfiles, error: memberError } =
+      memberIds.length > 0
+        ? await supabase
+            .from("public_profiles")
+            .select("id, pubg_uid")
+            .in("id", memberIds)
+        : { data: [], error: null };
+    if (failed("team profiles", memberError)) throw new Error("Team profiles unavailable");
+    const uidMap = new Map(
+      (memberProfiles ?? []).map((p) => [p.id, Boolean(p.pubg_uid?.trim())])
+    );
+
+    eligibleTeams = myTeams.map((tm) => {
+      const members = tm.team_members as { user_id: string }[];
+      const missingUidCount = members.filter(
+        (m) => !uidMap.get(m.user_id)
+      ).length;
+      return {
+        id: tm.id,
+        name: tm.name,
+        memberCount: members.length,
+        missingUidCount,
+      };
+    });
+  }
+  return { walletBalance, activeOwner, existingReg, eligibleTeams };
 }

@@ -1,11 +1,10 @@
 "use client";
 import { defaultInstant } from "@/lib/timezone";
 import { LocalTime } from "@/components/ui/local-time";
-import { TournamentRooms } from "./room-management";
 import { parseTournamentAmounts } from "@/lib/validations";
 
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import Link from "@/components/ui/app-link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -22,8 +21,11 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { LocalDateTimeInput } from "@/components/ui/local-date-time-input";
 import type { Tables } from "@/types/database";
-import { TournamentSlotAdminPanel } from "@/components/admin/tournament-slot-admin-panel";
-import { ManualTournamentCoins, type ManualCoinCreditHistory, type ManualCoinPlayer, type ManualCoinRegistration } from "@/components/admin/manual-tournament-coins";
+import type { ManualCoinCreditHistory, ManualCoinPlayer, ManualCoinRegistration } from "@/components/admin/manual-tournament-coins";
+
+const TournamentRooms = lazy(() => import("./room-management").then(m => ({ default: m.TournamentRooms })));
+const TournamentSlotAdminPanel = lazy(() => import("./tournament-slot-admin-panel").then(m => ({ default: m.TournamentSlotAdminPanel })));
+const ManualTournamentCoins = lazy(() => import("./manual-tournament-coins").then(m => ({ default: m.ManualTournamentCoins })));
 
 
 export function TournamentsAdminClient({
@@ -683,22 +685,24 @@ export function TournamentsAdminClient({
               {t.status !== "cancelled" && <Button size="sm" variant="danger" disabled={loading || (dirty && editingId === t.id)}
                 onClick={() => handleCancelTournament(t.id)}>Cancel Tournament</Button>}
             </div>
-            {panel === "rooms"+t.id && <TournamentRooms tournamentId={t.id} parentStatus={t.status} />}
-            {panel === "registrations"+t.id && <div className="space-y-3">
-              <Link className="inline-block text-sm font-bold text-brand underline" href={"/admin/registrations?tournament="+t.id}>Review registrations for {t.title} &rarr;</Link>
-            <TournamentSlotAdminPanel tournamentId={t.id} tournamentType={t.tournament_type} totalSlots={t.total_slots} registrations={slotRegistrationsByTournament[t.id] ?? []} />
-            </div>}
-            {panel === "prize"+t.id && <div className="space-y-3">
-              <Button size="sm" onClick={() => { openPrize(t.id); requestAnimationFrame(() => document.getElementById("prize-form")?.scrollIntoView({block:"center"})); }}>Distribute Prize</Button>
-              <ManualTournamentCoins
-                tournamentId={t.id}
-                tournamentTitle={t.title}
-                registrations={registrationsByTournament[t.id] ?? []}
-                players={playersByTournament[t.id] ?? []}
-                credits={manualCreditsByTournament[t.id] ?? []}
-                walletBalances={walletBalancesByUser}
-              />
-            </div>}
+            <Suspense fallback={<p role="status" className="py-3 text-sm text-arena-muted">Loading tools...</p>}>
+              {panel === "rooms"+t.id && <TournamentRooms tournamentId={t.id} parentStatus={t.status} />}
+              {panel === "registrations"+t.id && <div className="space-y-3">
+                <Link className="inline-block text-sm font-bold text-brand underline" href={"/admin/registrations?tournament="+t.id}>Review registrations for {t.title} &rarr;</Link>
+                <TournamentSlotAdminPanel tournamentId={t.id} tournamentType={t.tournament_type} totalSlots={t.total_slots} registrations={slotRegistrationsByTournament[t.id] ?? []} />
+              </div>}
+              {panel === "prize"+t.id && <div className="space-y-3">
+                <Button size="sm" onClick={() => { openPrize(t.id); requestAnimationFrame(() => document.getElementById("prize-form")?.scrollIntoView({block:"center"})); }}>Distribute Prize</Button>
+                <ManualTournamentCoins
+                  tournamentId={t.id}
+                  tournamentTitle={t.title}
+                  registrations={registrationsByTournament[t.id] ?? []}
+                  players={playersByTournament[t.id] ?? []}
+                  credits={manualCreditsByTournament[t.id] ?? []}
+                  walletBalances={walletBalancesByUser}
+                />
+              </div>}
+            </Suspense>
           </div>
         ))}
       </section>

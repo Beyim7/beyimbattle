@@ -51,12 +51,11 @@ export default async function AdminTournamentsPage() {
     ...(snapshotMembers ?? []).map((member) => member.user_id),
     ...(creditRows ?? []).map((credit) => credit.recipient_user_id),
   ]));
-  const { data: profiles, error: profilesError } = userIds.length > 0
-    ? await supabase.from("profiles").select("id, full_name, username, pubg_player_name, pubg_uid").in("id", userIds)
-    : { data: [], error: null };
-  const profileMap = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
   const creditTransactionIds = Array.from(new Set((creditRows ?? []).map((credit) => credit.wallet_transaction_id)));
-  const [{ data: creditTransactions, error: creditTransactionsError }, { data: wallets, error: walletsError }] = await Promise.all([
+  const [{ data: profiles, error: profilesError }, { data: creditTransactions, error: creditTransactionsError }, { data: wallets, error: walletsError }] = await Promise.all([
+    userIds.length > 0
+      ? supabase.from("profiles").select("id, full_name, username, pubg_player_name, pubg_uid").in("id", userIds)
+      : { data: [], error: null },
     creditTransactionIds.length > 0
       ? supabase.from("wallet_transactions").select("id, reference, status, created_at").in("id", creditTransactionIds)
       : { data: [], error: null },
@@ -65,6 +64,7 @@ export default async function AdminTournamentsPage() {
       : { data: [], error: null },
   ]);
   if (failed("recipient data", snapshotsError || snapshotMembersError || profilesError || creditTransactionsError || walletsError)) throw new Error("Recipient data unavailable");
+  const profileMap = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
   const transactionsById = new Map((creditTransactions ?? []).map((transaction) => [transaction.id, transaction]));
   const walletBalancesByUser = Object.fromEntries((wallets ?? []).map((wallet) => [wallet.user_id, wallet.balance]));
 

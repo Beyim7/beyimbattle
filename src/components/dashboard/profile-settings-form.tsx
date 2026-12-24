@@ -22,9 +22,9 @@ export function ProfileSettingsForm({
   userId: string;
   email: string;
   role: string;
-  profile: Tables<"profiles">;
+  profile: Pick<Tables<"profiles">, "username" | "pubg_player_name" | "pubg_uid" | "bio" | "full_name">;
   avatarSignedUrl: string | null;
-  tickets: Tables<"support_tickets">[];
+  tickets: Pick<Tables<"support_tickets">, "id" | "subject" | "created_at" | "status">[];
 }) {
   const supabase = createClient();
   const router = useRouter();

@@ -16,17 +16,17 @@ export default async function AdminFinancePage() {
     await Promise.all([
       allRows((from,to) => supabase
         .from("deposit_requests")
-        .select("*", {count:"exact"})
+        .select("id,amount,payment_method,status,transaction_reference,created_at,user_id,sender_account_reference,receipt_path", {count:"exact"})
         .order("created_at", { ascending: false })
         .order("id").range(from,to)),
       allRows((from,to) => supabase
         .from("withdrawal_requests")
-        .select("*", {count:"exact"})
+        .select("id,amount,payment_method,status,recipient_account_details,payout_reference,user_id,created_at", {count:"exact"})
         .order("created_at", { ascending: false })
         .order("id").range(from,to)),
       allRows((from,to) => supabase
         .from("wallet_transactions")
-        .select("*", {count:"exact"})
+        .select("id,transaction_type,amount,status,balance_after,description,created_at,user_id", {count:"exact"})
         .order("created_at", { ascending: false })
         .order("id").range(from,to)),
       supabase
@@ -40,13 +40,11 @@ export default async function AdminFinancePage() {
 
   const userMap = new Map((users ?? []).map((u) => [u.id, u]));
 
-  const depositsWithUrls = await Promise.all(
-    (deposits ?? []).map(async (d) => ({
-      ...d,
-      username: userMap.get(d.user_id)?.username ?? d.user_id.slice(0, 8),
-      receiptSignedUrl: d.receipt_path ? "/api/admin/receipt?id=" + encodeURIComponent(d.id) : null,
-    }))
-  );
+  const depositsWithUrls = (deposits ?? []).map(({receipt_path, ...d}) => ({
+    ...d,
+    username: userMap.get(d.user_id)?.username ?? d.user_id.slice(0, 8),
+    receiptSignedUrl: receipt_path ? "/api/admin/receipt?id=" + encodeURIComponent(d.id) : null,
+  }));
 
   return (
     <div className="space-y-6">

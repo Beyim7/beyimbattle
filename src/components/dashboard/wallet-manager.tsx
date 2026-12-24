@@ -38,9 +38,9 @@ export function WalletManager({
   balance: number;
   reservedBalance: number;
   paymentConfig: PaymentConfig;
-  deposits: Tables<"deposit_requests">[];
-  withdrawals: Tables<"withdrawal_requests">[];
-  transactions: Tables<"wallet_transactions">[];
+  deposits: Pick<Tables<"deposit_requests">, "id" | "amount" | "payment_method" | "status" | "transaction_reference" | "created_at" | "admin_note">[];
+  withdrawals: Pick<Tables<"withdrawal_requests">, "id" | "amount" | "payment_method" | "status" | "recipient_account_details" | "payout_reference" | "admin_note">[];
+  transactions: Pick<Tables<"wallet_transactions">, "id" | "transaction_type" | "amount" | "status" | "balance_after" | "description" | "created_at">[];
 }) {
   const supabase = createClient();
   const submissionLock = useRef(createSubmissionLock());

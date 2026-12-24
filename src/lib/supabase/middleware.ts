@@ -1,3 +1,4 @@
+import { navigationRead } from "../navigation-read";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/types/database";
@@ -66,13 +67,16 @@ export async function updateSession(request: NextRequest) {
     }
   );
 
-  const { data } = await supabase.auth.getClaims();
+  const path = request.nextUrl.pathname;
+  const [{ data }, maintenance] = await Promise.all([
+    supabase.auth.getClaims(),
+    maintenanceExempt(path) ? null : navigationRead(signal => supabase.from("platform_settings")
+      .select("maintenance_mode").eq("id", true).abortSignal(signal).single()),
+  ]);
   const claims = data?.claims;
 
-  const path = request.nextUrl.pathname;
-  if (!maintenanceExempt(path)) {
-    const { data: settings, error } = await supabase.from("platform_settings")
-      .select("maintenance_mode").eq("id", true).single();
+  if (maintenance) {
+    const { data: settings, error } = maintenance;
     if (error) console.error("Maintenance setting unavailable", error.code);
     if (error || settings?.maintenance_mode) {
       const roles = claims?.sub

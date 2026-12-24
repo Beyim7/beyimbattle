@@ -1,3 +1,4 @@
+import { byTeam } from "@/lib/team-index";
 import { failed } from "@/lib/query-status";
 import { requirePlayerContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -20,7 +21,7 @@ export default async function DashboardTeamsPage() {
       .eq("user_id", viewer.user.id),
     supabase
       .from("team_invitations")
-      .select("*, teams(name)")
+      .select("id, team_id, created_at, teams(name)")
       .eq("invitee_id", viewer.user.id)
       .eq("status", "pending")
       .order("created_at", { ascending: false }),
@@ -34,7 +35,7 @@ export default async function DashboardTeamsPage() {
   const [{ data: teams, error: teamsError }, { data: allMembers, error: allMembersError }, { data: teamRegs, error: teamRegsError }] =
     teamIds.length > 0
       ? await Promise.all([
-          supabase.from("teams").select("*").in("id", teamIds),
+          supabase.from("teams").select("id, name, description, logo_url, leader_id").in("id", teamIds),
           supabase
             .from("team_members")
             .select("team_id, user_id, member_role, joined_at")
@@ -66,16 +67,16 @@ export default async function DashboardTeamsPage() {
 
   const profileMap = new Map((memberProfiles ?? []).map((p) => [p.id, p]));
 
+  const rosters = byTeam(allMembers ?? []);
+  const registrations = byTeam(teamRegs ?? []);
   const hydratedTeams = (teams ?? []).map((tm) => ({
     ...tm,
-    members: (allMembers ?? [])
-      .filter((m) => m.team_id === tm.id)
+    members: (rosters.get(tm.id) ?? [])
       .map((m) => ({
         ...m,
         profile: profileMap.get(m.user_id) ?? null,
       })),
-    registrations: (teamRegs ?? [])
-      .filter((r) => r.team_id === tm.id)
+    registrations: (registrations.get(tm.id) ?? [])
       .map((r) => ({
         id: r.id,
         registration_status: r.registration_status,

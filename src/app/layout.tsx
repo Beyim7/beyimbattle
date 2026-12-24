@@ -6,6 +6,7 @@ import "./globals.css";
 import "./mobile.css";
 import { createClient } from "@/lib/supabase/server";
 import { getViewerContext } from "@/lib/auth";
+import { viewerWallet } from "@/lib/viewer-wallet";
 import { Navbar, type NavbarViewer } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { NavigationProgress } from "@/components/loading/navigation-progress";
@@ -48,9 +49,10 @@ async function NavbarShell() {
 
   if (viewer.user && viewer.profile) {
     const supabase = await createClient();
-    const [{ data: wallet, error: walletError }, { count: unreadCount, error: unreadError }] = await Promise.all([
-      supabase.from("wallets").select("balance, reserved_balance").eq("user_id", viewer.user.id).maybeSingle(),
-      supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", viewer.user.id).eq("is_read", false),
+    const [{ data: wallet, error: walletError }, { data: latest, count: unreadCount, error: unreadError }] = await Promise.all([
+      viewerWallet(viewer.user.id),
+      supabase.from("notifications").select("id", { count: "exact" }).eq("user_id", viewer.user.id).eq("is_read", false)
+        .order("created_at", { ascending: false }).order("id").limit(1),
     ]);
     navViewer = {
       id: viewer.user.id,
@@ -58,6 +60,7 @@ async function NavbarShell() {
       isAdmin: viewer.isAdmin,
       walletBalance: failed("navigation balance", walletError) || !wallet ? null : Math.max(0, (wallet?.balance ?? 0) - (wallet?.reserved_balance ?? 0)),
       unreadNotifications: failed("unread count", unreadError) ? null : unreadCount,
+      latestUnreadId: latest?.[0]?.id ?? "",
     };
   }
   return <InstallAppProvider><Navbar viewer={navViewer} /></InstallAppProvider>;

@@ -1,3 +1,4 @@
+import { navigationRead } from "../navigation-read";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, existsSync } from "node:fs";
@@ -74,8 +75,45 @@ test("navigation and route errors include bounded recovery paths", () => {
   const nav = readFileSync(join(process.cwd(), "src/components/loading/navigation-progress.tsx"), "utf8");
   const routeError = readFileSync(join(process.cwd(), "src/components/loading/route-error.tsx"), "utf8");
   assert.match(nav, /RECOVERY_TIMEOUT_MS/);
-  assert.match(nav, /setTimeout\(finish, RECOVERY_TIMEOUT_MS\)/);
+  // Recovery must clear the live region, never announce a successful commit.
+  assert.match(nav, /setTimeout\(cancel, RECOVERY_TIMEOUT_MS\)/);
+  assert.doesNotMatch(nav, /setTimeout\(finish, RECOVERY_TIMEOUT_MS\)/);
+  assert.match(nav, /window\.addEventListener\("beyim:navigation-error", cancel\)/);
+  assert.match(nav, /window\.addEventListener\("pagehide", cancel\)/);
   assert.match(nav, /beyim:navigation-error/);
   assert.match(routeError, /beyim:navigation-error/);
   assert.match(routeError, /<Button onClick=\{reset\}>Try again<\/Button>/);
+});
+
+test("navigation reads abort a stalled request before a single recovery attempt", async () => {
+  const signals: AbortSignal[] = [];
+  const result = await navigationRead(async signal => {
+    signals.push(signal);
+    if (signals.length === 1) {
+      await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+      return { error: "aborted" };
+    }
+    assert.equal(signals[0].aborted, true);
+    assert.equal(signal.aborted, false);
+    return { error: null };
+  }, 10);
+  assert.equal(result.error, null);
+  assert.equal(signals.length, 2);
+});
+
+test("navigation reads preserve real errors and stop after a second timeout", async () => {
+  let calls = 0;
+  const denied = await navigationRead(async () => {
+    calls++;
+    return { error: "42501" };
+  });
+  assert.equal(denied.error, "42501");
+  assert.equal(calls, 1);
+
+  await assert.rejects(navigationRead(async signal => {
+    calls++;
+    await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+    throw new Error("aborted");
+  }, 10), /aborted/);
+  assert.equal(calls, 3);
 });

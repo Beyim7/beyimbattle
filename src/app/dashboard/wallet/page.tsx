@@ -1,3 +1,4 @@
+import { viewerWallet } from "@/lib/viewer-wallet";
 import { paymentInstructions } from "@/lib/validations";
 import { failed } from "@/lib/query-status";
 import { requirePlayerContext } from "@/lib/auth";
@@ -21,27 +22,23 @@ export default async function DashboardWalletPage() {
     { data: withdrawals, error: withdrawalsError },
     { data: transactions, error: transactionsError },
   ] = await Promise.all([
-    supabase
-      .from("wallets")
-      .select("*")
-      .eq("user_id", viewer.user.id)
-      .single(),
+    viewerWallet(viewer.user.id),
     supabase.rpc("get_payment_instructions"),
     supabase
       .from("deposit_requests")
-      .select("*")
+      .select("id,amount,payment_method,status,transaction_reference,created_at,admin_note")
       .eq("user_id", viewer.user.id)
       .order("created_at", { ascending: false })
       .limit(20),
     supabase
       .from("withdrawal_requests")
-      .select("*")
+      .select("id,amount,payment_method,status,recipient_account_details,payout_reference,admin_note")
       .eq("user_id", viewer.user.id)
       .order("created_at", { ascending: false })
       .limit(20),
     supabase
       .from("wallet_transactions")
-      .select("*")
+      .select("id,transaction_type,amount,status,balance_after,description,created_at")
       .eq("user_id", viewer.user.id)
       .order("created_at", { ascending: false })
       .limit(50),

@@ -1,10 +1,11 @@
-import { FilterPanel } from "@/components/ui/filter-panel";
+import { navigationRead } from "@/lib/navigation-read";
+import { FilterForm, FilterPanel } from "@/components/ui/filter-panel";
 import { TournamentCard } from "@/components/tournaments/tournament-card";
 import { ListingRefresh } from "@/components/tournaments/listing-refresh";
 import { redirect } from "next/navigation";
 import { failed } from "@/lib/query-status";
 import { nextListingChange, publicTournamentQuery } from "@/lib/home-tournaments";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { createClient } from "@/lib/supabase/server";
 import { PUBG_MAPS } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -51,11 +52,11 @@ export default async function TournamentsPage({
   }
 
   const from = (page - 1) * pageSize;
-  const { data: tournaments, error, count } = await query
+  const { data: tournaments, error, count } = await navigationRead(signal => query
     .order("is_featured", { ascending: false })
     .order("tournament_starts_at", { ascending: true })
     .order("id")
-    .range(from, from + pageSize - 1);
+    .range(from, from + pageSize - 1).abortSignal(signal));
 
   if (page > 1 && (error?.code === "PGRST103" || (!error && !tournaments?.length))) {
     redirect("/tournaments?" + new URLSearchParams({ q, mode, status, map: mapFilter }));
@@ -77,8 +78,8 @@ export default async function TournamentsPage({
       </div>
 
       {/* Filters */}
-      <form
-        method="get"
+      <FilterForm
+        action="/tournaments"
         key={JSON.stringify([q, mode, status, mapFilter])}
         className="competition-filters arena-panel mb-6 grid gap-3 rounded p-4 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1.25fr_1fr_auto]"
       >
@@ -140,7 +141,7 @@ export default async function TournamentsPage({
               Reset
             </Link>
         </div>
-      </form>
+      </FilterForm>
 
       {!tournaments || tournaments.length === 0 ? (
         <div className="arena-panel rounded p-12 text-center">

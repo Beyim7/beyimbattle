@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, X, Bell, Shield, LogOut, Wallet, Download } from "lucide-react";
 import { useInstallApp } from "@/components/pwa/install-app-provider";
@@ -9,7 +9,6 @@ import { BrandLogo } from "@/components/brand-logo";
 import { MobileDock } from "./mobile-dock";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn, formatPkr } from "@/lib/utils";
-import { createClient } from "@/lib/supabase/client";
 
 export interface NavbarViewer {
   id: string;
@@ -17,6 +16,7 @@ export interface NavbarViewer {
   isAdmin: boolean;
   walletBalance: number | null;
   unreadNotifications: number | null;
+  latestUnreadId: string;
 }
 
 const PUBLIC_LINKS = [
@@ -67,27 +67,29 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
   // when an unread item is replaced, even if the count stays the same.
   const userId = viewer?.id;
   const unread = viewer?.unreadNotifications;
+  const latest = viewer?.latestUnreadId;
+  const inInbox = pathname === "/dashboard/notifications";
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || inInbox) return;
     let active = true;
     let pending = false;
-    let latest: string | undefined;
     async function checkInbox() {
       if (document.hidden || pending || !userId) return;
       pending = true;
       try {
+        const { createClient } = await import("@/lib/supabase/client");
+        if (!active || document.hidden) return;
         const { data, error, count } = await createClient().from("notifications")
           .select("id", { count: "exact" }).eq("user_id", userId).eq("is_read", false)
           .order("created_at", { ascending: false }).order("id").limit(1);
         if (!active || error || count === null) return;
         const next = data?.[0]?.id ?? "";
         if (count !== unread || (latest !== undefined && next !== latest)) router.refresh();
-        latest = next;
       } catch {
         // Keep the last server count until the next successful check.
       } finally { pending = false; }
     }
-    void checkInbox();
+    // NavbarShell has just read the count. Poll only after the interval or on return.
     const timer = setInterval(checkInbox, 30000);
     document.addEventListener("visibilitychange", checkInbox);
     return () => {
@@ -95,13 +97,14 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", checkInbox);
     };
-  }, [userId, unread, router]);
+  }, [userId, unread, latest, inInbox, router]);
 
   async function handleSignOut() {
     if (signingOut) return;
     setSignOutError("");
     setSigningOut(true);
     try {
+      const { createClient } = await import("@/lib/supabase/client");
       const { error } = await createClient().auth.signOut();
       if (error) {
         setSignOutError("Could not sign out. Please retry.");
@@ -137,7 +140,6 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
               <Link
                 key={item.href}
                 href={item.href}
-                prefetch={item.href === "/dashboard" ? false : undefined}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "text-xs font-bold uppercase tracking-wider transition-colors",
@@ -251,7 +253,6 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
               <Link
                 key={item.href}
                 href={item.href}
-                prefetch={item.href === "/dashboard" ? false : undefined}
                 onClick={() => setMobileOpen(false)}
                 aria-current={isCurrent(item.href) ? "page" : undefined}
                 className="rounded px-3 py-3 text-sm font-bold uppercase tracking-wider text-arena-text hover:bg-arena-elevated aria-[current=page]:bg-brand/10 aria-[current=page]:text-brand"

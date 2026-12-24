@@ -1,3 +1,4 @@
+import { ledgerTotals } from "@/lib/ledger-totals";
 import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
 import { formatPkr, getTournamentStatusLabel } from "@/lib/utils";
@@ -12,36 +13,15 @@ export const dynamic = "force-dynamic";
 export default async function AdminReportsPage() {
   const supabase = await createClient();
 
-  const { data: tournaments, error: tournamentError } = await supabase
-    .from("tournaments")
-    .select("id, title, tournament_type, entry_fee, prize_pool, registered_slots, total_slots, status")
-    .order("tournament_starts_at", { ascending: false });
+  const [{ data: tournaments, error: tournamentError }, totals] = await Promise.all([
+    supabase.from("tournaments")
+      .select("id, title, tournament_type, entry_fee, prize_pool, registered_slots, total_slots, status")
+      .order("tournament_starts_at", { ascending: false }),
+    ledgerTotals(supabase, true),
+  ]);
   if (failed("report tournaments", tournamentError)) throw new Error("Report unavailable");
 
-  // A single PostgREST request can truncate the ledger at the server row cap.
-  const transactions: { transaction_type: string; amount: number }[] = [];
-  for (;;) {
-    const offset = transactions.length;
-    const { data, error, count } = await supabase.from("wallet_transactions")
-      .select("transaction_type, amount", { count: "exact" })
-      .eq("status", "completed").order("created_at").order("id").range(offset, offset + 999);
-    if (failed("report ledger", error) || !data || count === null || (!data.length && count > offset)) {
-      throw new Error("Ledger unavailable");
-    }
-    transactions.push(...data);
-    if (transactions.length >= count) break;
-  }
-
-  const sumType = (type: string) =>
-    transactions
-      .filter((t) => t.transaction_type === type)
-      .reduce((s, t) => s + t.amount, 0);
-
-  const depositsTotal = sumType("deposit");
-  const withdrawalsTotal = sumType("withdrawal");
-  const entriesTotal = sumType("tournament_entry");
-  const refundsTotal = sumType("refund");
-  const prizesTotal = sumType("prize");
+  const { depositsTotal, withdrawalsTotal, entriesTotal, refundsTotal, prizesTotal } = totals;
   const netRevenue = entriesTotal - refundsTotal - prizesTotal;
 
   return (

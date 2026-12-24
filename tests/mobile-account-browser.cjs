@@ -59,8 +59,8 @@ async function run() {
               mode:"solo",season:"Winter",wins:2,matches_played:3,kills:15,placement_points:20,
               total_points:35,achievements:["Winner"],tournaments:cup}]};
           if(!(table in data)) throw Error("unexpected request");
-          return {select(){return this},neq(){return this},order(){return this},limit(){return this},
-            eq(){return this},or(){return this},in(){return this},single(){return this},data:data[table],count:1};
+          return {abortSignal(){return this},select(){return this},neq(){return this},order(){return this},limit(){return this},
+            eq(){return this},or(){return this},in(){return this},single(){return this},maybeSingle(){return this},data:data[table],count:1};
         }});
       `}));
     }}]

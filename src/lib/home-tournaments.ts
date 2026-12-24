@@ -1,3 +1,4 @@
+import { navigationRead } from "./navigation-read";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { allRows } from "./pages";
@@ -24,9 +25,9 @@ export function publicTournamentQuery(db: SupabaseClient<Database>, now: string,
 }
 
 export function homeTournaments(db: SupabaseClient<Database>, now: string) {
-  return allRows((from, to) => publicTournamentQuery(db, now)
+  return allRows((from, to) => navigationRead(signal => publicTournamentQuery(db, now)
     .order("is_featured", { ascending: false }).order("tournament_starts_at").order("id")
-    .range(from, to));
+    .range(from, to).abortSignal(signal)));
 }
 
 type Card = Pick<Database["public"]["Tables"]["tournaments"]["Row"],
@@ -69,8 +70,8 @@ export function registrationLabel(row: EventWindow & { tournament_type: string; 
 export function homeSchedule(db: SupabaseClient<Database>, now: string) {
   // The public view also includes completed parents. Check their IDs against
   // the same eligible tournament set before taking the six visible matches.
-  return allRows((from, to) => db.from("public_match_schedule")
+  return allRows((from, to) => navigationRead(signal => db.from("public_match_schedule")
     .select("id,tournament_id,title,map_name,scheduled_at,status,match_number,tournament_title,tournament_slug", { count: "exact" })
     .or(`status.eq.live,and(status.eq.scheduled,scheduled_at.gte.${now})`)
-    .order("scheduled_at").order("id").range(from, to));
+    .order("scheduled_at").order("id").range(from, to).abortSignal(signal)));
 }

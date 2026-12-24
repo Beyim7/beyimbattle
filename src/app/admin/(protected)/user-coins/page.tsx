@@ -1,3 +1,4 @@
+import { allRows } from "@/lib/pages";
 import { requireAdminContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/database";
@@ -8,8 +9,6 @@ export const metadata = {
 };
 
 export const dynamic = "force-dynamic";
-
-const PAGE_SIZE = 1000;
 
 type ProfileRow = Pick<
   Tables<"profiles">,
@@ -25,38 +24,17 @@ export default async function AdminUserCoinsPage() {
   await requireAdminContext();
   const supabase = await createClient();
 
-  // Read in pages so this screen can include users beyond the API's default row limit.
-  const profiles: ProfileRow[] = [];
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("id, username, full_name, pubg_player_name")
-      .order("id", { ascending: true })
-      .range(from, from + PAGE_SIZE - 1);
-
-    if (error) {
-      return <LoadError />;
-    }
-
-    profiles.push(...(data ?? []));
-    if ((data?.length ?? 0) < PAGE_SIZE) break;
-  }
-
-  const wallets: WalletRow[] = [];
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await supabase
-      .from("wallets")
-      .select("user_id, balance, reserved_balance")
-      .order("user_id", { ascending: true })
-      .range(from, from + PAGE_SIZE - 1);
-
-    if (error) {
-      return <LoadError />;
-    }
-
-    wallets.push(...(data ?? []));
-    if ((data?.length ?? 0) < PAGE_SIZE) break;
-  }
+  // Independent lists, each paged to the actual API cap.
+  const lists = await Promise.all([
+    allRows<ProfileRow>((from, to) => supabase.from("profiles")
+      .select("id, username, full_name, pubg_player_name", { count: "exact" })
+      .order("id").range(from, to), 1000),
+    allRows<WalletRow>((from, to) => supabase.from("wallets")
+      .select("user_id, balance, reserved_balance", { count: "exact" })
+      .order("user_id").range(from, to), 1000),
+  ]).catch(() => null);
+  if (!lists) return <LoadError />;
+  const [{ data: profiles }, { data: wallets }] = lists;
 
   const walletByUserId = new Map(wallets.map((wallet) => [wallet.user_id, wallet]));
   const users = profiles.map((profile) => {

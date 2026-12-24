@@ -1,7 +1,7 @@
 "use client";
 
 import { SectionNav } from "@/components/layout/section-nav";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { usePathname } from "next/navigation";
 import {
   Activity,

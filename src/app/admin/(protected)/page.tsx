@@ -1,6 +1,7 @@
+import { ledgerTotals } from "@/lib/ledger-totals";
 import { LocalTime } from "@/components/ui/local-time";
 import { failed } from "@/lib/query-status";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { createClient } from "@/lib/supabase/server";
 import { formatPkr } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
@@ -13,35 +14,12 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminOverviewPage() {
   const supabase = await createClient();
-  // A single PostgREST request can truncate the ledger at the server row cap.
-  const transactions: { transaction_type: string; amount: number }[] = [];
-  for (;;) {
-    const offset = transactions.length;
-    const { data, error, count } = await supabase.from("wallet_transactions")
-      .select("transaction_type, amount", { count: "exact" })
-      .eq("status", "completed").order("created_at").order("id").range(offset, offset + 999);
-    if (failed("report ledger", error) || !data || count === null || (!data.length && count > offset)) {
-      throw new Error("Ledger unavailable");
-    }
-    transactions.push(...data);
-    if (transactions.length >= count) break;
-  }
-
-  const sumType = (type: string) =>
-    transactions
-      .filter((t) => t.transaction_type === type)
-      .reduce((s, t) => s + t.amount, 0);
-
-  const entriesTotal = sumType("tournament_entry");
-  const refundsTotal = sumType("refund");
-  const prizesTotal = sumType("prize");
-
-
-  const [{ data: statsJson, error: statsJsonError }, { data: recentLogs, error: recentLogsError }] = await Promise.all([
+  const [{ entriesTotal, refundsTotal, prizesTotal }, { data: statsJson, error: statsJsonError }, { data: recentLogs, error: recentLogsError }] = await Promise.all([
+    ledgerTotals(supabase, false),
     supabase.rpc("admin_get_dashboard_stats"),
     supabase
       .from("audit_logs")
-      .select("*")
+      .select("id, action, target_type, created_at")
       .order("created_at", { ascending: false })
       .limit(8),
   ]);

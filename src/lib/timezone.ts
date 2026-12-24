@@ -1,7 +1,15 @@
+// Reuse bounded Intl state across rows without caching any timestamps.
+let lastZone: { requested: string; resolved: string } | undefined;
+let display: Intl.DateTimeFormat | undefined;
+let displayZone: string | undefined;
+
 export function validZone(zone?: string): string {
-  if (!zone) return "UTC";
+  if (!zone || zone === "UTC") return "UTC";
+  if (lastZone?.requested === zone) return lastZone.resolved;
   try {
-    return new Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone;
+    const resolved = new Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone;
+    lastZone = { requested: zone, resolved };
+    return resolved;
   } catch {
     return "UTC";
   }
@@ -29,10 +37,14 @@ export function formatInstant(value: Timestamp, zone: string) {
   if (!Number.isFinite(ms)) return "TBD";
   const timeZone = validZone(zone);
   if (timeZone === "UTC") return new Date(ms).toISOString().slice(0,16).replace("T"," ") + " UTC";
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone, day:"numeric", month:"short", year:"numeric", hour:"2-digit",
-    minute:"2-digit", hour12:true, timeZoneName:"shortOffset",
-  }).format(ms).replace(/\b(am|pm)\b/i, m => m.toUpperCase());
+  if (!display || displayZone !== timeZone) {
+    display = new Intl.DateTimeFormat("en-GB", {
+      timeZone, day:"numeric", month:"short", year:"numeric", hour:"2-digit",
+      minute:"2-digit", hour12:true, timeZoneName:"shortOffset",
+    });
+    displayZone = timeZone;
+  }
+  return display.format(ms).replace(/\b(am|pm)\b/i, m => m.toUpperCase());
 }
 
 function wallFormatter(zone: string) {

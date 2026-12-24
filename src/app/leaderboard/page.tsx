@@ -1,6 +1,7 @@
-import { FilterPanel } from "@/components/ui/filter-panel";
+import { navigationRead } from "@/lib/navigation-read";
+import { FilterForm, FilterPanel } from "@/components/ui/filter-panel";
 import { failed } from "@/lib/query-status";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { createClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -24,12 +25,12 @@ export default async function LeaderboardPage({
   const supabase = await createClient();
 
   const [{ data: tournaments, error: filterError }, { data: entries, error: rankingError }] = await Promise.all([
-    supabase
+    navigationRead(signal => supabase
       .from("tournaments")
       .select("id, title, slug, season, tournament_type")
       .neq("status", "draft")
-      .order("tournament_starts_at", { ascending: false }),
-    (() => {
+      .order("tournament_starts_at", { ascending: false }).abortSignal(signal)),
+    navigationRead(signal => {
       let q = supabase
         .from("leaderboard_entries")
         .select(
@@ -46,8 +47,8 @@ export default async function LeaderboardPage({
         q = q.eq("mode", modeFilter);
       }
       if (seasonFilter) q = q.eq("season", seasonFilter);
-      return q.limit(100);
-    })(),
+      return q.limit(100).abortSignal(signal);
+    }),
   ]);
 
   if (failed("leaderboard filters", filterError)) throw new Error("Filters unavailable");
@@ -67,8 +68,8 @@ export default async function LeaderboardPage({
         </p>
       </div>
 
-      <form
-        method="get"
+      <FilterForm
+        action="/leaderboard"
         key={JSON.stringify([tournamentFilter,modeFilter,seasonFilter])}
         className="competition-filters arena-panel mb-8 grid gap-3 rounded p-4 sm:grid-cols-2 lg:grid-cols-4"
       >
@@ -122,7 +123,7 @@ export default async function LeaderboardPage({
               Reset
             </Link>
         </div>
-      </form>
+      </FilterForm>
 
       {failed("leaderboard", rankingError) ? <p role="alert">Rankings are temporarily unavailable. Please try again later.</p> : !entries || entries.length === 0 ? (
         <div className="arena-panel rounded p-12 text-center">

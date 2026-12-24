@@ -5,7 +5,7 @@ function destination(){
 }
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { createClient } from "@/lib/supabase/client";
 import { usernameSchema } from "@/lib/validations";
 import { Button } from "@/components/ui/button";

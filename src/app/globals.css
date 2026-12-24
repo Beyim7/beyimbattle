@@ -87,6 +87,10 @@
 }
 
 @layer components {
+  .competition-filters[aria-busy="true"] button[type=submit] {
+    cursor: progress;
+    opacity: .7;
+  }
   .arena-grid-bg {
     background-image:
       linear-gradient(to right, rgb(var(--arena-brand-rgb) / 0.035) 1px, transparent 1px),

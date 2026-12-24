@@ -18,7 +18,7 @@ export default async function DashboardSettingsPage() {
     getSignedStorageUrl("profile-images", viewer.profile.avatar_url),
     supabase
       .from("support_tickets")
-      .select("*")
+      .select("id, subject, created_at, status")
       .eq("user_id", viewer.user.id)
       .order("created_at", { ascending: false })
       .limit(10),
@@ -27,6 +27,7 @@ export default async function DashboardSettingsPage() {
     throw new Error("Could not load this section. Please retry.");
   }
 
+  const { username, pubg_player_name, pubg_uid, bio, full_name } = viewer.profile;
   return (
     <div className="space-y-6">
       <div>
@@ -42,7 +43,7 @@ export default async function DashboardSettingsPage() {
         userId={viewer.user.id}
         email={viewer.user.email ?? ""}
         role={viewer.highestRole}
-        profile={viewer.profile}
+        profile={{ username, pubg_player_name, pubg_uid, bio, full_name }}
         avatarSignedUrl={avatarUrl}
         tickets={tickets ?? []}
       />

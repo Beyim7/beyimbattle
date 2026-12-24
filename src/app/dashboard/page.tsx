@@ -1,7 +1,8 @@
+import { viewerWallet } from "@/lib/viewer-wallet";
 import { LocalTime } from "@/components/ui/local-time";
 import { RoomNotificationLink } from "@/components/dashboard/room-notification-link";
 import { failed } from "@/lib/query-status";
-import Link from "next/link";
+import Link from "@/components/ui/app-link";
 import { requirePlayerContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getSignedStorageUrl } from "@/lib/storage";
@@ -27,55 +28,50 @@ export default async function DashboardOverviewPage({
   const params = await searchParams;
   const supabase = await createClient();
 
-  const { data: myTeams, error: myTeamsError } = await supabase.from("team_members")
-    .select("team_id").eq("user_id", viewer.user.id);
-  if (failed("dashboard teams", myTeamsError)) throw new Error("Teams unavailable");
-  const ids = (myTeams ?? []).map(row => row.team_id);
-  const filter = "user_id.eq." + viewer.user.id + (ids.length ? ",team_id.in.(" + ids.join(",") + ")" : "");
+  async function membershipAndRegistrations(userId: string) {
+    const { data: myTeams, error } = await supabase.from("team_members")
+      .select("team_id").eq("user_id", userId);
+    if (failed("dashboard teams", error)) throw new Error("Teams unavailable");
+    const ids = (myTeams ?? []).map(row => row.team_id);
+    const filter = "user_id.eq." + userId + (ids.length ? ",team_id.in.(" + ids.join(",") + ")" : "");
+    const registrations = await supabase.from("tournament_registrations")
+      .select("id, registration_status, tournaments(id, title, slug, status, tournament_type, tournament_starts_at)", {count:"exact"})
+      .in("registration_status",["pending","confirmed"])
+      .or(filter).order("registered_at", { ascending: false }).limit(6);
+    return { myTeams, ...registrations };
+  }
   const [
     avatarSignedUrl,
     { data: wallet, error: walletError },
-
-    { data: registrations, count: joinedCount, error: registrationsError },
+    { myTeams, data: registrations, count: joinedCount, error: registrationsError },
     { data: results, error: resultsError },
     { data: transactions, error: transactionsError },
     { data: notifications, error: notificationsError },
   ] = await Promise.all([
     getSignedStorageUrl("profile-images", viewer.profile.avatar_url),
-    supabase
-      .from("wallets")
-      .select("*")
-      .eq("user_id", viewer.user.id)
-      .single(),
-
-    supabase
-      .from("tournament_registrations")
-      .select("*, tournaments(id, title, slug, status, tournament_type, tournament_starts_at)", {count:"exact"})
-      .in("registration_status",["pending","confirmed"])
-      .or(filter)
-    .order("registered_at", { ascending: false })
-      .limit(6),
+    viewerWallet(viewer.user.id),
+    membershipAndRegistrations(viewer.user.id),
     supabase
       .from("match_results")
-      .select("*, matches(title, match_number, tournaments(title, slug))")
+      .select("id,placement,kills,total_points, matches(title, match_number, tournaments(title, slug))")
       .eq("user_id", viewer.user.id)
       .eq("is_verified", true)
       .order("created_at", { ascending: false })
       .limit(5),
     supabase
       .from("wallet_transactions")
-      .select("*")
+      .select("id,transaction_type,description,amount")
       .eq("user_id", viewer.user.id)
       .order("created_at", { ascending: false })
       .limit(5),
     supabase
       .from("notifications")
-      .select("*")
+      .select("id,title,message,is_read,room_match_id")
       .eq("user_id", viewer.user.id)
       .order("created_at", { ascending: false })
       .limit(5),
   ]);
-  if (failed("dashboard read", walletError || registrationsError || resultsError || transactionsError || notificationsError)) {
+  if (!wallet || failed("dashboard read", walletError || registrationsError || resultsError || transactionsError || notificationsError)) {
     throw new Error("Could not load this section. Please retry.");
   }
 
