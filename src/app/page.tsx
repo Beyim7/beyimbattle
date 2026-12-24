@@ -1,3 +1,5 @@
+import { SiteIdentity } from "@/components/site-schema";
+import { pageMetadata } from "@/lib/site-metadata";
 import { navigationRead } from "@/lib/navigation-read";
 import { Suspense } from "react";
 import { TournamentCard } from "@/components/tournaments/tournament-card";
@@ -23,6 +25,8 @@ import { formatPkr } from "@/lib/utils";
 import { Badge, statusToTone } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 
+export const metadata = pageMetadata("/");
+
 export const dynamic = "force-dynamic";
 
 // Commit the hero and navigation independently of the live feed. Only the
@@ -35,6 +39,7 @@ export default async function HomePage() {
 
   return (
     <main className="arena-home">
+      <SiteIdentity />
       <Suspense fallback={null}><Announcement /></Suspense>
       {/* CINEMATIC HERO */}
       <section className="home-hero relative isolate overflow-hidden border-b border-arena-border bg-arena-bg">
@@ -45,10 +50,10 @@ export default async function HomePage() {
           <div>
             <p className="arena-kicker">Pakistan &nbsp;/&nbsp; PUBG Mobile</p>
             <h1 className="arena-headline mt-6 font-display font-black uppercase">
-              Drop in.<br /><span className="text-brand">Rise up.</span>
+              <span className="sr-only">BEYIM BATTLE ZONE PUBG Mobile tournaments: </span>Drop in.<br /><span className="text-brand">Rise up.</span>
             </h1>
             <p className="mt-5 max-w-sm text-base leading-relaxed text-arena-text sm:text-lg">
-              Play solo, duo or squad. Compete for PKR prizes and climb the leaderboard.
+              Join solo, duo and squad PUBG Mobile tournaments in Pakistan. Compete for PKR prizes and climb the leaderboard.
             </p>
             <div className="hero-actions mt-7 flex flex-wrap gap-3">
               <Link href="/tournaments" className={buttonVariants({variant:"primary",size:"lg",className:"max-sm:w-full"})}>
@@ -413,7 +418,7 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
             ● Getting started
           </p>
           <h2 className="mt-1 break-words font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">
-            How BEYIM Works
+            How BEYIM BATTLE ZONE Works
           </h2>
         </div>
 

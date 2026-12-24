@@ -1,3 +1,5 @@
+import { Breadcrumbs, JsonLd } from "@/components/site-schema";
+import { origin, publicMetadata } from "@/lib/site-metadata";
 import Image from "next/image";
 import { cache } from "react";
 import { viewerWallet } from "@/lib/viewer-wallet";
@@ -29,6 +31,16 @@ const getTournament = cache(async (slug: string) => {
     .eq("slug", slug).maybeSingle();
 });
 
+type Tournament = NonNullable<Awaited<ReturnType<typeof getTournament>>["data"]>;
+
+// Mirror publicTournamentQuery: no historical, cancelled or unpublished events.
+function isPublicEvent(t: Tournament) {
+  const start = Date.parse(t.tournament_starts_at);
+  if (!Number.isFinite(start) || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(t.slug)) return false;
+  return t.status === "ongoing" ? start <= Date.now()
+    : ["published", "registration_open", "registration_closed"].includes(t.status) && start > Date.now();
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -37,9 +49,14 @@ export async function generateMetadata({
   const { slug } = await params;
   const { data } = await getTournament(slug);
 
-  return {
-    title: data?.title ?? "Tournament Details",
-  };
+  if (!data || !isPublicEvent(data)) {
+    return { title: "Tournament details", robots: { index: false, follow: false } };
+  }
+  const day = new Date(data.tournament_starts_at).toISOString().slice(0, 10);
+  return publicMetadata("/tournaments/" + data.slug,
+    data.title + " | " + data.tournament_type.toUpperCase() + " | " + day + " UTC",
+    data.title + ": " + data.game + " " + data.tournament_type + " on " + data.map_name +
+      ". Review the schedule, entry fee, available slots and tournament rules.");
 }
 
 export default async function TournamentDetailsPage({
@@ -87,6 +104,19 @@ export default async function TournamentDetailsPage({
 
   return (
     <main className="tournament-detail mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      {isPublicEvent(tournament) && (
+        <>
+          <Breadcrumbs path="/tournaments" event={tournament} />
+          <JsonLd data={{
+            "@type": "SportsEvent",
+            name: tournament.title,
+            sport: tournament.game,
+            startDate: tournament.tournament_starts_at,
+            url: origin + "/tournaments/" + tournament.slug,
+            eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
+          }} />
+        </>
+      )}
       <ListingRefresh rendered={rendered} at={nextListingChange([tournament], rendered)} />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm font-bold text-brand">
         <Link href="/tournaments" className="hover:underline">← All tournaments</Link>
@@ -102,7 +132,7 @@ export default async function TournamentDetailsPage({
             width={1280}
             height={480}
             sizes="(min-width: 1280px) 1280px, 100vw"
-            alt={tournament.title}
+            alt={tournament.title + " tournament banner"}
             className="h-auto max-h-80 w-full object-cover"
           />
         ) : (

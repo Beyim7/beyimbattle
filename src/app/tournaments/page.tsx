@@ -1,3 +1,5 @@
+import { Breadcrumbs } from "@/components/site-schema";
+import { pageMetadata } from "@/lib/site-metadata";
 import { Suspense } from "react";
 import { navigationRead } from "@/lib/navigation-read";
 import { FilterForm, FilterPanel } from "@/components/ui/filter-panel";
@@ -11,9 +13,11 @@ import { createClient } from "@/lib/supabase/server";
 import { PUBG_MAPS } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 
-export const metadata = {
-  title: "Tournaments",
-};
+export async function generateMetadata({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return pageMetadata("/tournaments", Object.keys(await searchParams).length > 0);
+}
 
 export const dynamic = "force-dynamic";
 
@@ -39,13 +43,14 @@ export default async function TournamentsPage({
 
   return (
     <main className="competition-screen mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <Breadcrumbs path="/tournaments" />
       <div className="mb-8">
         <p className="arena-kicker">Competition calendar</p>
         <h1 className="mt-2 font-display text-4xl font-black uppercase tracking-tight sm:text-5xl">
           PUBG Mobile Tournaments
         </h1>
         <p className="mt-2 hidden max-w-2xl text-sm md:block text-arena-muted">
-          Choose a lobby by format, status or map. Times are shown in your device time zone.
+          Filter by format, status or map. Times use your device time zone. Review the <Link href="/rules" className="text-brand hover:underline">tournament rules</Link> before choosing a slot.
         </p>
       </div>
 

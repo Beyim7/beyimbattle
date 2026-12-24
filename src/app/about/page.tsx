@@ -1,30 +1,41 @@
+import { Breadcrumbs, JsonLd } from "@/components/site-schema";
+import { pageMetadata } from "@/lib/site-metadata";
 import Link from "@/components/ui/app-link";
 import { buttonVariants } from "@/components/ui/button";
 
-export const metadata = {
-  title: "About Us",
-};
+export const metadata = pageMetadata("/about");
+
+const questions = [
+  ["How do I find a tournament?", "Open Tournaments and filter by format, status or map. Open a listing to check its start time, registration window, entry fee, prize pool and rules."],
+  ["How do I join a solo tournament?", "Sign in, enter your PUBG Mobile UID in your profile and open a solo tournament with registration open. Choose an available lobby slot and confirm your entry. Paid entries require enough Coins in your wallet."],
+  ["Who registers a duo or squad?", "The captain selects a team with exactly two players for Duo or four for Squad. Every member needs a PUBG Mobile UID. The captain chooses a slot and submits the team registration."],
+  ["Does choosing a slot confirm my entry?", "Check your registration status. Pending means the entry still needs review. Once confirmed, eligible players can find room details in Player Hub under My Tournaments when the match credentials are released."],
+  ["How does the leaderboard work?", "Verified match results contribute to the standings. The leaderboard orders entries by total points, then wins and eliminations. You can filter by tournament, season or format."],
+  ["What is a Coin?", "One Coin represents one PKR in the platform wallet. Deposit receipts are reviewed before Coins are credited. Withdrawals also require manual approval."],
+  ["What does the Halal page explain?", "It describes the platform's Muhall team conditions, including free entry and prize restrictions. It also explains why qualified scholarly review matters."],
+] as const;
 
 export default function AboutPage() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+      <Breadcrumbs path="/about" />
       <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">
         ● Islamabad, Pakistan
       </p>
       <h1 className="mt-2 font-display text-4xl font-black uppercase tracking-tight sm:text-5xl">
-        About BEYIM Battle Zone
+        About BEYIM BATTLE ZONE
       </h1>
       <p className="mt-4 text-base text-arena-text/90">
-        BEYIM Battle Zone was built to give Pakistani PUBG Mobile players a serious, transparent, and well-moderated tournament home — free from rigged rooms, unverified payouts, and chaotic WhatsApp groups.
+        BEYIM BATTLE ZONE is a PUBG Mobile tournament platform for players in Pakistan. Find competitions, register as a solo player or team, and follow verified match standings.
       </p>
 
       <div className="mt-8 grid gap-6 sm:grid-cols-2">
         <div className="arena-panel rounded p-6">
           <h2 className="font-display text-2xl font-bold uppercase text-brand">
-            Verified Financial Ledger
+            Wallet and payment review
           </h2>
           <p className="mt-2 text-sm text-arena-muted">
-            Every PKR deposit via Easypaisa or JazzCash is manually verified against your receipt, recorded in an append-only ledger, and backed by atomic database transactions for tournament entries, refunds, and prize distributions.
+            Players submit Easypaisa or JazzCash receipts for manual review. Your wallet shows your balance and transaction history.
           </p>
         </div>
 
@@ -33,10 +44,29 @@ export default function AboutPage() {
             Built for Solo, Duo &amp; Squad
           </h2>
           <p className="mt-2 text-sm text-arena-muted">
-            Form permanent rosters, assign captains, enforce PUBG UID verification across every teammate, and unlock room credentials securely at lobby release time.
+            Enter solo or compete with a duo or squad. Each member needs a PUBG Mobile UID, and the captain registers the team.
           </p>
         </div>
       </div>
+
+      <section aria-labelledby="player-questions" className="mt-10">
+        <h2 id="player-questions" className="font-display text-2xl font-bold uppercase">Player questions</h2>
+        {questions.map(([question, answer]) => (
+          <details key={question} className="border-b border-arena-border py-2">
+            <summary className="cursor-pointer py-3 font-bold text-brand">{question}</summary>
+            <p className="pb-3 text-sm leading-6 text-arena-muted">{answer}</p>
+          </details>
+        ))}
+        <p className="mt-5 flex flex-wrap gap-4 text-sm font-bold text-brand">
+          <Link href="/rules">Competition rules</Link>
+          <Link href="/coins">Coins and withdrawals</Link>
+          <Link href="/halal">Muhall team conditions</Link>
+          <Link href="/leaderboard">Verified standings</Link>
+        </p>
+        <JsonLd data={{ "@type": "FAQPage", mainEntity: questions.map(([name, text]) => ({
+          "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text },
+        })) }} />
+      </section>
 
       <div className="mt-10 flex flex-wrap gap-3">
         <Link href="/tournaments" className={buttonVariants({ variant: "primary", size: "lg" })}>

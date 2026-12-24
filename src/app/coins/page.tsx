@@ -1,11 +1,10 @@
+import { Breadcrumbs } from "@/components/site-schema";
+import { pageMetadata } from "@/lib/site-metadata";
 import Link from "next/link";
 import { ArrowRight, CircleDollarSign, Wallet } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 
-export const metadata = {
-  title: "BEYIM BATTLE Coins",
-  description: "How BEYIM BATTLE Coins, deposits, withdrawals, and wallet history work.",
-};
+export const metadata = pageMetadata("/coins");
 
 const depositSteps = [
   "Select the deposit option in your wallet.",
@@ -42,15 +41,16 @@ function Steps({ steps }: { steps: string[] }) {
 export default function CoinsPage() {
   return (
     <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
+      <Breadcrumbs path="/coins" />
       <header className="mb-8">
         <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.25em] text-brand">
           <CircleDollarSign className="h-4 w-4" /> BEYIM BATTLE Wallet
         </p>
         <h1 className="mt-3 font-display text-4xl font-black uppercase tracking-tight sm:text-5xl">
-          BEYIM BATTLE Coins
+          BEYIM BATTLE ZONE Coins
         </h1>
         <p className="mt-4 max-w-3xl text-base leading-7 text-arena-muted">
-          BEYIM BATTLE uses an internal coin balance for tournament-related transactions. Your wallet balance and transaction history are private to your account and authorized administrators.
+          BEYIM BATTLE ZONE uses an internal coin balance for tournament-related transactions. Your wallet balance and transaction history are private to your account and authorized administrators.
         </p>
       </header>
 
@@ -65,7 +65,7 @@ export default function CoinsPage() {
       <div className="grid gap-6 md:grid-cols-2">
         <section className="arena-panel rounded p-5 sm:p-6" aria-labelledby="deposit-heading">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">Manual verification</p>
-          <h2 id="deposit-heading" className="mt-2 font-display text-2xl font-bold uppercase">Deposits</h2>
+          <h2 id="deposit-heading" className="mt-2 font-display text-2xl font-bold uppercase">How do I deposit Coins?</h2>
           <p className="mt-2 text-sm leading-6 text-arena-muted">
             Deposit requests use the payment methods and limits currently available in your wallet. Coins are credited only after an admin approves the submitted receipt.
           </p>
@@ -74,7 +74,7 @@ export default function CoinsPage() {
 
         <section className="arena-panel rounded p-5 sm:p-6" aria-labelledby="withdrawal-heading">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">Admin review required</p>
-          <h2 id="withdrawal-heading" className="mt-2 font-display text-2xl font-bold uppercase">Withdrawals</h2>
+          <h2 id="withdrawal-heading" className="mt-2 font-display text-2xl font-bold uppercase">How do withdrawals work?</h2>
           <p className="mt-2 text-sm leading-6 text-arena-muted">
             Withdrawal availability, limits, and processing rules follow the current platform settings. An admin must approve and process every request.
           </p>
@@ -87,7 +87,7 @@ export default function CoinsPage() {
         <ul className="mt-3 list-disc space-y-2 pl-5">
           <li>1 Coin represents 1 PKR.</li>
           <li>Deposits require manual receipt verification; withdrawals require admin approval.</li>
-          <li>Deposit and withdrawal amounts are 100?100,000 PKR. Manual processing takes up to 24 hours. Withdrawal fee is 0 PKR.</li>
+          <li>Deposit and withdrawal amounts are 100 to 100,000 PKR. Allow up to 24 hours for manual review. Withdrawal fee is 0 PKR.</li>
           <li>Use your private wallet page to view your own transaction history and request statuses.</li>
         </ul>
       </aside>

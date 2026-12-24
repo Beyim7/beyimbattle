@@ -1,3 +1,4 @@
+import { brand, origin } from "@/lib/site-metadata";
 import { failed } from "@/lib/query-status";
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
@@ -13,14 +14,16 @@ import { NavigationProgress } from "@/components/loading/navigation-progress";
 import { InstallAppProvider } from "@/components/pwa/install-app-provider";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(origin),
+  robots: { index: false, follow: false },
   title: {
-    default: "BEYIM BATTLE ZONE | Pakistan PUBG Mobile Esports",
+    default: brand,
     template: "%s | BEYIM BATTLE ZONE",
   },
   description:
     "Find your lobby. Bring your squad. Earn your place. Competitive PUBG Mobile tournaments in Pakistan with PKR prize pools.",
   manifest: "/manifest.webmanifest",
-  applicationName: "BEYIM BATTLE",
+  applicationName: brand,
   appleWebApp: {
     capable: true,
     title: "BEYIM BATTLE",

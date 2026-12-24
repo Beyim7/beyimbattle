@@ -1,9 +1,8 @@
+import { Breadcrumbs } from "@/components/site-schema";
+import { pageMetadata } from "@/lib/site-metadata";
 import { ShieldCheck } from "lucide-react";
 
-export const metadata = {
-  title: "Muhall Team – Halal Tournament Rules",
-  description: "BEYIM BATTLE Muhall team tournament conditions and prize handling.",
-};
+export const metadata = pageMetadata("/halal");
 
 const conditions = [
   "Every tournament must include at least one designated Muhall team.",
@@ -20,6 +19,7 @@ const conditions = [
 export default function HalalRulesPage() {
   return (
     <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
+      <Breadcrumbs path="/halal" />
       <header className="mb-8">
         <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.25em] text-brand">
           <ShieldCheck className="h-4 w-4" /> Muhall Tournament Structure
@@ -28,7 +28,7 @@ export default function HalalRulesPage() {
           Muhall Team – Halal Tournament Rules
         </h1>
         <p className="mt-4 max-w-3xl text-base leading-7 text-arena-muted">
-          BEYIM BATTLE supports a tournament structure incorporating the Islamic concept of Muhall (free-entry participation).
+          BEYIM BATTLE ZONE describes a tournament structure incorporating the Islamic concept of Muhall (free-entry participation).
         </p>
       </header>
 

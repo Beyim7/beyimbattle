@@ -1,9 +1,9 @@
+import { Breadcrumbs } from "@/components/site-schema";
+import { pageMetadata } from "@/lib/site-metadata";
 import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata = {
-  title: "Rules & Regulations",
-};
+export const metadata = pageMetadata("/rules");
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +20,7 @@ export default async function RulesPage() {
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+      <Breadcrumbs path="/rules" />
       <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">
         ● Competitive Integrity
       </p>
@@ -27,7 +28,7 @@ export default async function RulesPage() {
         Rules &amp; Regulations
       </h1>
       <p className="mt-2 text-sm text-arena-muted">
-        Every participant competing in BEYIM Battle Zone lobbies agrees to these competitive and financial standards.
+        Every participant competing in BEYIM BATTLE ZONE lobbies agrees to these competitive and financial standards.
       </p>
 
       <div className="mt-8 space-y-6">
@@ -47,7 +48,7 @@ export default async function RulesPage() {
             2. Room Credentials &amp; Check-In
           </h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-arena-muted">
-            <li>Room ID and Password are released inside your Player Dashboard at the scheduled release time.</li>
+            <li>Eligible confirmed players can find published room details in Player Hub under My Tournaments. Check the relevant match after release.</li>
             <li>Never share Room IDs or Passwords outside your registered squad. Unauthorized spectators or slot-stealers will be kicked and banned.</li>
             <li>Lobbies launch strictly on schedule. Late arrivals forfeit their match slot.</li>
           </ul>

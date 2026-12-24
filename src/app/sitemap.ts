@@ -1,3 +1,4 @@
+import { origin, pages } from "@/lib/site-metadata";
 import type { MetadataRoute } from "next";
 import { createClient } from "@supabase/supabase-js";
 import { homeTournaments } from "@/lib/home-tournaments";
@@ -5,11 +6,7 @@ import type { Database } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
-const origin = "https://beyimbattle.vercel.app";
-const publicPaths = [
-  "/", "/tournaments", "/leaderboard", "/rules", "/halal", "/coins",
-  "/about", "/contact", "/privacy", "/terms",
-];
+const publicPaths = Object.keys(pages);
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Always use anonymous visibility, even when an administrator requests the sitemap.

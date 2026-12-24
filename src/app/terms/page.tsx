@@ -1,10 +1,11 @@
-export const metadata = {
-  title: "Terms & Conditions",
-};
+import { Breadcrumbs } from "@/components/site-schema";
+import { pageMetadata } from "@/lib/site-metadata";
+export const metadata = pageMetadata("/terms");
 
 export default function TermsPage() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+      <Breadcrumbs path="/terms" />
       <h1 className="font-display text-4xl font-black uppercase tracking-tight">
         Terms &amp; Conditions
       </h1>

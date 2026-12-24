@@ -1,10 +1,11 @@
-export const metadata = {
-  title: "Privacy Policy",
-};
+import { Breadcrumbs } from "@/components/site-schema";
+import { pageMetadata } from "@/lib/site-metadata";
+export const metadata = pageMetadata("/privacy");
 
 export default function PrivacyPage() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+      <Breadcrumbs path="/privacy" />
       <h1 className="font-display text-4xl font-black uppercase tracking-tight">
         Privacy Policy
       </h1>

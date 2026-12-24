@@ -1,3 +1,6 @@
+import { Suspense } from "react";
+import { Breadcrumbs } from "@/components/site-schema";
+import { pageMetadata } from "@/lib/site-metadata";
 import { navigationRead } from "@/lib/navigation-read";
 import { FilterForm, FilterPanel } from "@/components/ui/filter-panel";
 import { failed } from "@/lib/query-status";
@@ -6,9 +9,11 @@ import { createClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 
-export const metadata = {
-  title: "Leaderboard",
-};
+export async function generateMetadata({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return pageMetadata("/leaderboard", Object.keys(await searchParams).length > 0);
+}
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +27,34 @@ export default async function LeaderboardPage({
   const modeFilter = typeof params.mode === "string" ? params.mode : "";
   const seasonFilter = typeof params.season === "string" ? params.season : "";
 
+  return (
+    <main className="competition-screen mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <Breadcrumbs path="/leaderboard" />
+      <div className="mb-8">
+        <p className="arena-kicker">Verified standings</p>
+        <h1 className="mt-2 font-display text-4xl font-black uppercase tracking-tight sm:text-5xl">
+          Official Leaderboard
+        </h1>
+        <p className="mt-2 hidden max-w-2xl text-sm md:block text-arena-muted">
+          Standings use verified match results. Entries are ordered by total points, then wins and eliminations. See the <Link className="text-brand hover:underline" href="/rules">scoring rules</Link>.
+        </p>
+      </div>
+
+      <Suspense
+        key={JSON.stringify([tournamentFilter, modeFilter, seasonFilter])}
+        fallback={<p role="status" className="min-h-80 py-12 text-center text-arena-muted">Loading standings&hellip;</p>}
+      >
+        <Standings {...{ tournamentFilter, modeFilter, seasonFilter }} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Standings({ tournamentFilter, modeFilter, seasonFilter }: {
+  tournamentFilter: string;
+  modeFilter: string;
+  seasonFilter: string;
+}) {
   const supabase = await createClient();
 
   const [{ data: tournaments, error: filterError }, { data: entries, error: rankingError }] = await Promise.all([
@@ -57,17 +90,7 @@ export default async function LeaderboardPage({
   );
 
   return (
-    <main className="competition-screen mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="mb-8">
-        <p className="arena-kicker">Verified standings</p>
-        <h1 className="mt-2 font-display text-4xl font-black uppercase tracking-tight sm:text-5xl">
-          Official Leaderboard
-        </h1>
-        <p className="mt-2 hidden max-w-2xl text-sm md:block text-arena-muted">
-          Rankings calculated automatically from verified PUBG Mobile match placements and eliminations.
-        </p>
-      </div>
-
+    <>
       <FilterForm
         action="/leaderboard"
         key={JSON.stringify([tournamentFilter,modeFilter,seasonFilter])}
@@ -219,6 +242,6 @@ export default async function LeaderboardPage({
           </table>
         </div>
       )}
-    </main>
+    </>
   );
 }
