@@ -1,3 +1,4 @@
+import Link from "@/components/ui/app-link";
 import { Breadcrumbs } from "@/components/site-schema";
 import { pageMetadata } from "@/lib/site-metadata";
 export const metadata = pageMetadata("/terms");
@@ -19,7 +20,7 @@ export default function TermsPage() {
             1. Currency &amp; Wallet Rules
           </h2>
           <p className="mt-1">
-            All platform balances operate in integer PKR (1 Coin = 1 PKR). Deposits require manual Easypaisa or JazzCash transfer and receipt verification by administrators. Fraudulent or duplicate receipt submissions result in account suspension.
+            Wallet balances use whole Coins (1 Coin = 1 PKR). See <Link href="/coins" className="text-brand hover:underline">deposit and withdrawal steps</Link> for limits and fees. Deposits require manual Easypaisa or JazzCash transfer and receipt verification by administrators. Fraudulent or duplicate receipt submissions result in account suspension.
           </p>
         </section>
 
@@ -28,7 +29,7 @@ export default function TermsPage() {
             2. Tournament Entry &amp; Refunds
           </h2>
           <p className="mt-1">
-            Entry fees are deducted atomically upon registration. Players may cancel before the registration deadline for an automatic full wallet refund. If an event is cancelled by administrators, all active entries are automatically refunded.
+            The wallet is charged the entry fee when a registration is submitted. Players may cancel before the registration deadline for an automatic full wallet refund. If an event is cancelled by administrators, all active entries are automatically refunded.
           </p>
         </section>
 
@@ -37,7 +38,7 @@ export default function TermsPage() {
             3. Conduct &amp; Enforcement
           </h2>
           <p className="mt-1">
-            Cheating, emulator usage in mobile-only lobbies, account sharing, or abusive conduct results in match disqualification and forfeiture of entry fees and prizes. Admin decisions backed by match logs are final.
+            Cheating, emulator usage in mobile-only lobbies, account sharing, or abusive conduct results in match disqualification and forfeiture of entry fees and prizes. Admin decisions backed by match logs are final. Review the <Link href="/rules" className="text-brand hover:underline">device and fair play rules</Link> before competing.
           </p>
         </section>
       </div>

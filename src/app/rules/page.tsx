@@ -1,3 +1,4 @@
+import Link from "@/components/ui/app-link";
 import { Breadcrumbs } from "@/components/site-schema";
 import { pageMetadata } from "@/lib/site-metadata";
 import { failed } from "@/lib/query-status";
@@ -28,7 +29,7 @@ export default async function RulesPage() {
         Rules &amp; Regulations
       </h1>
       <p className="mt-2 text-sm text-arena-muted">
-        Every participant competing in BEYIM BATTLE ZONE lobbies agrees to these competitive and financial standards.
+        These rules apply to BEYIM BATTLE ZONE participants. Before you register, check the <Link href="/tournaments" className="text-brand hover:underline">individual tournament listing</Link> for its map, scoring rules and entry conditions.
       </p>
 
       <div className="mt-8 space-y-6">
@@ -71,6 +72,9 @@ export default async function RulesPage() {
           <p className="mt-2 text-sm text-arena-muted">
             Unless overridden in tournament-specific rules, standard scoring awards <strong>1 point per elimination</strong> plus placement points:
             1st (15), 2nd (12), 3rd (10), 4th (8), 5th (6), 6th (4), 7th (2), 8th (1).
+          </p>
+          <p className="mt-2 text-sm text-arena-muted">
+            For example, third place and four eliminations earn 14 points under standard scoring. Compare verified results on the <Link href="/leaderboard" className="text-brand hover:underline">PUBG Mobile leaderboard</Link>.
           </p>
         </section>
 

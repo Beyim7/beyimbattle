@@ -53,7 +53,7 @@ export default async function HomePage() {
               <span className="sr-only">BEYIM BATTLE ZONE PUBG Mobile tournaments: </span>Drop in.<br /><span className="text-brand">Rise up.</span>
             </h1>
             <p className="mt-5 max-w-sm text-base leading-relaxed text-arena-text sm:text-lg">
-              Join solo, duo and squad PUBG Mobile tournaments in Pakistan. Compete for PKR prizes and climb the leaderboard.
+              Find PUBG Mobile tournaments in Pakistan. Compare Solo, Duo and Squad events by map, entry fee and start time.
             </p>
             <div className="hero-actions mt-7 flex flex-wrap gap-3">
               <Link href="/tournaments" className={buttonVariants({variant:"primary",size:"lg",className:"max-sm:w-full"})}>
@@ -427,8 +427,8 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
             {
               icon: ShieldCheck,
               step: "01",
-              title: "Verify Your PUBG UID",
-              desc: "Create your BEYIM account, link your PUBG Mobile Character ID, and assemble your Duo or Squad roster.",
+              title: "Link Your PUBG UID",
+              desc: "Add your PUBG Mobile character ID to your profile. Enter Solo yourself or have your captain register a Duo or Squad.",
             },
             {
               icon: Wallet,
@@ -439,14 +439,14 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
             {
               icon: Users,
               step: "03",
-              title: "Enter Lobby & Get Room ID",
-              desc: "Register before the deadline. Once confirmed, check My Tournaments in Player Hub for room details at release time.",
+              title: "Check Your Entry",
+              desc: "Choose a lobby slot before registration closes. Once confirmed, open My Tournaments in Player Hub for your match details at release.",
             },
             {
               icon: Trophy,
               step: "04",
-              title: "Climb Ranks & Cash Out",
-              desc: "Admins verify match kills and placements, update official leaderboards, and credit PKR prizes.",
+              title: "Follow the Standings",
+              desc: "Check your placement and elimination points after results are verified. Read the tournament rules for prize eligibility.",
             },
           ].map((item) => {
             const Icon = item.icon;
@@ -476,10 +476,10 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
               <Crosshair className="h-4 w-4" /> Ready for Drop
             </p>
             <h2 className="mt-2 font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">
-              Lock Your Squad Slot Today
+              Ready for Your First Match?
             </h2>
             <p className="mt-1 text-sm text-arena-muted">
-              Compete in structured Solo, Duo, and Squad tournaments across Pakistan.
+              Read the <Link href="/about#player-questions" className="text-brand hover:underline">player FAQ</Link> for help with team entry, lobby slots and room access.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">

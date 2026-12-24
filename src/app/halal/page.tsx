@@ -1,3 +1,4 @@
+import Link from "@/components/ui/app-link";
 import { Breadcrumbs } from "@/components/site-schema";
 import { pageMetadata } from "@/lib/site-metadata";
 import { ShieldCheck } from "lucide-react";
@@ -28,7 +29,7 @@ export default function HalalRulesPage() {
           Muhall Team – Halal Tournament Rules
         </h1>
         <p className="mt-4 max-w-3xl text-base leading-7 text-arena-muted">
-          BEYIM BATTLE ZONE describes a tournament structure incorporating the Islamic concept of Muhall (free-entry participation).
+          Under the BEYIM BATTLE ZONE Muhall format, a designated team enters free and plays under the same <Link href="/rules" className="text-brand hover:underline">competition rules</Link> as paying teams. It cannot receive a cash or withdrawable Coin prize. Check the stated conditions before entering.
         </p>
       </header>
 

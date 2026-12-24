@@ -36,7 +36,7 @@ export default async function LeaderboardPage({
           Official Leaderboard
         </h1>
         <p className="mt-2 hidden max-w-2xl text-sm md:block text-arena-muted">
-          Standings use verified match results. Entries are ordered by total points, then wins and eliminations. See the <Link className="text-brand hover:underline" href="/rules">scoring rules</Link>.
+          Filter by tournament, season or format to compare verified results. Total points decide the order. If points are tied, more wins rank higher, then more eliminations. See the <Link className="text-brand hover:underline" href="/rules">scoring rules</Link>.
         </p>
       </div>
 

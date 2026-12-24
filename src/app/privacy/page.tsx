@@ -1,3 +1,4 @@
+import Link from "@/components/ui/app-link";
 import { Breadcrumbs } from "@/components/site-schema";
 import { pageMetadata } from "@/lib/site-metadata";
 export const metadata = pageMetadata("/privacy");
@@ -40,6 +41,7 @@ export default function PrivacyPage() {
             Your username, PUBG IGN/UID, team rosters, and verified tournament standings are publicly visible on player profiles, team pages, and leaderboards. Your email address and wallet balance are never exposed publicly.
           </p>
         </section>
+        <p>For questions about information shown on your profile or in the <Link href="/leaderboard" className="text-brand hover:underline">public standings</Link>, <Link href="/contact" className="text-brand hover:underline">contact support</Link> with the page address. Leave out payment documents and login details.</p>
       </div>
     </main>
   );

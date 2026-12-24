@@ -9,7 +9,9 @@ const questions = [
   ["How do I find a tournament?", "Open Tournaments and filter by format, status or map. Open a listing to check its start time, registration window, entry fee, prize pool and rules."],
   ["How do I join a solo tournament?", "Sign in, enter your PUBG Mobile UID in your profile and open a solo tournament with registration open. Choose an available lobby slot and confirm your entry. Paid entries require enough Coins in your wallet."],
   ["Who registers a duo or squad?", "The captain selects a team with exactly two players for Duo or four for Squad. Every member needs a PUBG Mobile UID. The captain chooses a slot and submits the team registration."],
-  ["Does choosing a slot confirm my entry?", "Check your registration status. Pending means the entry still needs review. Once confirmed, eligible players can find room details in Player Hub under My Tournaments when the match credentials are released."],
+  ["Does choosing a slot confirm my entry?", "No. Submit the registration and check its status. Pending means the entry still needs review. Confirmed means your entry has been accepted."],
+  ["Where do I find the room ID and password?", "Open Player Hub, select My Tournaments and find the relevant match. Eligible confirmed players can retrieve the details after release. A confirmed entry alone does not mean the room has been published."],
+  ["Can a new teammate use an existing registration?", "No. Team room access follows the roster recorded at registration. Joining the team later does not give a replacement player access to that entry."],
   ["How does the leaderboard work?", "Verified match results contribute to the standings. The leaderboard orders entries by total points, then wins and eliminations. You can filter by tournament, season or format."],
   ["What is a Coin?", "One Coin represents one PKR in the platform wallet. Deposit receipts are reviewed before Coins are credited. Withdrawals also require manual approval."],
   ["What does the Halal page explain?", "It describes the platform's Muhall team conditions, including free entry and prize restrictions. It also explains why qualified scholarly review matters."],
@@ -50,7 +52,7 @@ export default function AboutPage() {
       </div>
 
       <section aria-labelledby="player-questions" className="mt-10">
-        <h2 id="player-questions" className="font-display text-2xl font-bold uppercase">Player questions</h2>
+        <h2 id="player-questions" className="font-display text-2xl font-bold uppercase">Tournament registration and player FAQ</h2>
         {questions.map(([question, answer]) => (
           <details key={question} className="border-b border-arena-border py-2">
             <summary className="cursor-pointer py-3 font-bold text-brand">{question}</summary>

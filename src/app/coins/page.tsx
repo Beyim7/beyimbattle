@@ -1,23 +1,23 @@
+import Link from "@/components/ui/app-link";
 import { Breadcrumbs } from "@/components/site-schema";
 import { pageMetadata } from "@/lib/site-metadata";
-import Link from "next/link";
 import { ArrowRight, CircleDollarSign, Wallet } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = pageMetadata("/coins");
 
 const depositSteps = [
-  "Select the deposit option in your wallet.",
+  "Open your wallet and select a deposit method.",
   "Enter the amount you want to deposit.",
   "Make payment using an available Easypaisa or JazzCash method.",
-  "Upload the payment receipt with the request.",
+  "Enter the sender details and transaction ID, then upload the matching receipt.",
   "Wait while an admin reviews and verifies the receipt.",
   "After approval, the corresponding coins are added to your wallet.",
 ];
 
 const withdrawalSteps = [
   "Request a withdrawal from your wallet.",
-  "Enter the withdrawal amount and required payment details.",
+  "Select a payout method and enter the amount, receiving account title and number.",
   "Submit the request for admin review.",
   "An admin verifies and processes the request.",
   "The withdrawal status is updated in your account.",
@@ -44,7 +44,7 @@ export default function CoinsPage() {
       <Breadcrumbs path="/coins" />
       <header className="mb-8">
         <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.25em] text-brand">
-          <CircleDollarSign className="h-4 w-4" /> BEYIM BATTLE Wallet
+          <CircleDollarSign className="h-4 w-4" /> BEYIM BATTLE ZONE Wallet
         </p>
         <h1 className="mt-3 font-display text-4xl font-black uppercase tracking-tight sm:text-5xl">
           BEYIM BATTLE ZONE Coins
@@ -83,12 +83,12 @@ export default function CoinsPage() {
       </div>
 
       <aside className="mt-6 rounded border border-arena-borderStrong bg-arena-elevated p-5 text-sm leading-6 text-arena-muted">
-        <h2 className="font-display text-lg font-bold uppercase text-arena-text">Important information</h2>
+        <h2 className="font-display text-lg font-bold uppercase text-arena-text">What are the limits and fees?</h2>
         <ul className="mt-3 list-disc space-y-2 pl-5">
-          <li>1 Coin represents 1 PKR.</li>
-          <li>Deposits require manual receipt verification; withdrawals require admin approval.</li>
+          <li>A tournament entry listed at PKR 200 costs 200 Coins.</li>
+          <li>A submitted receipt stays pending until reviewed. Avoid sending the same receipt twice.</li>
           <li>Deposit and withdrawal amounts are 100 to 100,000 PKR. Allow up to 24 hours for manual review. Withdrawal fee is 0 PKR.</li>
-          <li>Use your private wallet page to view your own transaction history and request statuses.</li>
+          <li>Check your wallet for request status and transaction history. For cancellation and refund conditions, read the <Link href="/terms" className="text-brand hover:underline">tournament entry terms</Link>.</li>
         </ul>
       </aside>
     </main>

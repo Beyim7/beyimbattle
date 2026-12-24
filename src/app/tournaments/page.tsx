@@ -50,7 +50,7 @@ export default async function TournamentsPage({
           PUBG Mobile Tournaments
         </h1>
         <p className="mt-2 hidden max-w-2xl text-sm md:block text-arena-muted">
-          Filter by format, status or map. Times use your device time zone. Review the <Link href="/rules" className="text-brand hover:underline">tournament rules</Link> before choosing a slot.
+          Filter by Solo, Duo or Squad and look for open registration. Check the closing time and entry fee before choosing a slot. Times use your device time zone. Read the <Link href="/rules" className="text-brand hover:underline">tournament rules</Link> or see <Link href="/about#player-questions" className="text-brand hover:underline">how to register a team</Link>.
         </p>
       </div>
 

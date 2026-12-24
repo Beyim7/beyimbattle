@@ -12,7 +12,7 @@ export function SiteIdentity() {
     { "@type": "Organization", "@id": organization, name: brand, url: origin + "/",
       logo: origin + "/icons/app-v2-512.png" },
     { "@type": "WebSite", "@id": origin + "/#website", name: brand, url: origin + "/",
-      publisher: { "@id": organization } },
+      description: pages["/"][1], inLanguage: "en", publisher: { "@id": organization } },
   ] }} />;
 }
 

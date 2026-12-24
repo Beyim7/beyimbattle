@@ -1,3 +1,4 @@
+import Link from "@/components/ui/app-link";
 import { Breadcrumbs } from "@/components/site-schema";
 import { pageMetadata } from "@/lib/site-metadata";
 import { failed } from "@/lib/query-status";
@@ -27,7 +28,7 @@ export default async function ContactPage() {
         Contact BEYIM BATTLE ZONE
       </h1>
       <p className="mt-2 text-sm text-arena-muted">
-        Questions about tournament disputes, deposit verification, or sponsorship? Reach our Islamabad operations desk.
+        Use this form for tournament disputes, deposit verification or sponsorship enquiries. For a match issue, include the tournament name, match time and time zone. For a <Link href="/coins" className="text-brand hover:underline">wallet request</Link>, include the date and status. Never send passwords, one-time codes or room credentials.
       </p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-3">
