@@ -82,6 +82,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" className="dark">
       <head>
+        {/* Keep Bing verification in the initial head, ahead of streamed metadata. */}
+        <meta name="msvalidate.01" content="1F1616A60DCCA19C9CF2F76F4698B16C" />
         <Script id="beyim-beforeinstallprompt-capture" strategy="beforeInteractive">
           {`window.addEventListener("beforeinstallprompt", (event) => {
             event.preventDefault();
