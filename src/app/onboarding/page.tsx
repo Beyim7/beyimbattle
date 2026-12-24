@@ -1,3 +1,4 @@
+import {authDestination} from "@/lib/auth-destination";
 import { redirect } from "next/navigation";
 import { getViewerContext } from "@/lib/auth";
 import { OnboardingForm } from "@/components/auth/onboarding-form";
@@ -6,13 +7,13 @@ export const metadata = {
   title: "Complete Profile | BEYIM BATTLE ZONE",
 };
 
-export default async function OnboardingPage() {
+export default async function OnboardingPage({searchParams}:{searchParams:Promise<{next?:string}>}) {
   const viewer = await getViewerContext();
   if (!viewer.user) {
     redirect("/login");
   }
   if (viewer.profile?.profile_complete) {
-    redirect("/dashboard");
+    redirect(authDestination((await searchParams).next));
   }
 
   return (

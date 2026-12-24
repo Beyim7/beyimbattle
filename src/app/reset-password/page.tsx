@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { createSubmissionLock } from "@/lib/loading/submission-lock";
-import { Input, Label } from "@/components/ui/input";
+import { PasswordInput } from "@/components/auth/password-input";
+import { Label } from "@/components/ui/input";
 
 export default function ResetPasswordPage() {
   const supabase = createClient();
@@ -34,7 +35,7 @@ export default function ResetPasswordPage() {
         password,
       });
       if (updateError) {
-        setError(updateError.message);
+        setError("Unable to update the password. Use a fresh reset link and a different password.");
         return;
       }
       router.push("/dashboard");
@@ -66,9 +67,8 @@ export default function ResetPasswordPage() {
         <form onSubmit={handleUpdate} className="mt-6 space-y-4">
           <div>
             <Label htmlFor="new-pw">New Password</Label>
-            <Input
+            <PasswordInput
               id="new-pw"
-              type="password"
               required
               minLength={8}
               value={password}
@@ -78,9 +78,8 @@ export default function ResetPasswordPage() {
           </div>
           <div>
             <Label htmlFor="confirm-pw">Confirm Password</Label>
-            <Input
+            <PasswordInput
               id="confirm-pw"
-              type="password"
               required
               minLength={8}
               value={confirm}

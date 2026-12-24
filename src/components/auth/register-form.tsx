@@ -1,4 +1,8 @@
 "use client";
+import {authDestination} from "@/lib/auth-destination";
+function destination(){
+  return authDestination(new URLSearchParams(window.location.search).get("next"), "/dashboard");
+}
 
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -7,6 +11,7 @@ import { usernameSchema } from "@/lib/validations";
 import { Button } from "@/components/ui/button";
 import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { createSubmissionLock } from "@/lib/loading/submission-lock";
+import { PasswordInput } from "@/components/auth/password-input";
 import { Input, Label } from "@/components/ui/input";
 
 export function RegisterForm() {
@@ -47,7 +52,7 @@ export function RegisterForm() {
         email: email.trim(),
         password,
         options: {
-          emailRedirectTo: `${siteUrl}/auth/callback?next=/dashboard`,
+          emailRedirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(destination())}`,
           data: {
             username: parsedUsername.data,
             full_name: fullName.trim() || undefined,
@@ -56,12 +61,12 @@ export function RegisterForm() {
       });
 
       if (signUpError) {
-        setError(signUpError.message);
+        setError("Could not register. Check the details and password requirements.");
         return;
       }
 
       if (data.session) {
-        window.location.href = "/dashboard";
+        window.location.href = "/onboarding?next="+encodeURIComponent(destination());
         return;
       }
 
@@ -85,7 +90,7 @@ export function RegisterForm() {
       // any existing Supabase session cannot override the newly chosen user.
       const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
       if (signOutError) {
-        setError(signOutError.message);
+        setError("Could not end the previous session. Please retry.");
         return;
       }
 
@@ -94,12 +99,12 @@ export function RegisterForm() {
         options: {
           // Return to the initiating host so the browser can send its PKCE
           // verifier cookie back to the callback after Google's redirect.
-          redirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(destination())}`,
           queryParams: { prompt: "select_account" },
         },
       });
       if (oauthError) {
-        setError(oauthError.message);
+        setError("Could not start Google sign-in. Please retry.");
       }
     } catch {
       setError("The request could not be completed. Check your connection and retry.");
@@ -171,9 +176,8 @@ export function RegisterForm() {
 
         <div>
           <Label htmlFor="reg-password">Password</Label>
-          <Input
+          <PasswordInput
             id="reg-password"
-            type="password"
             autoComplete="new-password"
             required
             minLength={8}

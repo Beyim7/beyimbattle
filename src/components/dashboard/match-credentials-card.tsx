@@ -1,9 +1,10 @@
 "use client";
+import { LocalTime } from "@/components/ui/local-time";
+import { requestError } from "@/lib/query-status";
 
-import { useState } from "react";
-import { KeyRound, Lock } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { KeyRound, Lock, LockOpen } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { formatDatePkt } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge, statusToTone } from "@/components/ui/badge";
 
@@ -25,46 +26,129 @@ interface Props {
 }
 
 export function MatchCredentialsCard({ match, result }: Props) {
-  const supabase = createClient();
-  const [loading, setLoading] = useState(false);
+  const card = useRef<HTMLDivElement>(null);
+  const [available, setAvailable] = useState<boolean>();
+  const [releaseAt, setReleaseAt] = useState(match.credentials_release_at);
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
-  const [creds, setCreds] = useState<{
-    room_id: string | null;
-    room_password: string | null;
-    released: boolean;
-  } | null>(null);
+  const [feedback, setFeedback] = useState("");
+  const [room, setRoom] = useState<{ id: string; password: string } | null>();
+  const cancelled = match.status === "cancelled";
 
-  async function revealCredentials() {
-    setError("");
-    setLoading(true);
-    try {
-      const { data, error: rpcErr } = await supabase.rpc(
-        "get_match_room_credentials",
-        { p_match_id: match.id }
-      );
-      if (rpcErr) {
-        setError(rpcErr.message);
-        return;
+  useEffect(() => {
+    if (cancelled) return;
+    function followLink() {
+      if (location.hash === "#room-" + match.id) setOpen(true);
+    }
+    followLink();
+    window.addEventListener("hashchange", followLink);
+    return () => window.removeEventListener("hashchange", followLink);
+  }, [match.id, cancelled]);
+
+  useEffect(() => {
+    if (cancelled || !card.current) return;
+    let visible = false;
+    let active = true;
+    const client = createClient();
+    let pending: AbortController | undefined;
+    function invalidate() {
+      pending?.abort();
+      pending = undefined;
+      setAvailable(undefined);
+      setRoom(undefined);
+      setFeedback("");
+    }
+    async function check() {
+      if (!active || document.hidden || pending || (!open && !visible)) return;
+      const request = new AbortController();
+      pending = request;
+      const deadline = setTimeout(() => {
+        if (!active || pending !== request) return;
+        invalidate();
+        setOpen(false);
+        setError("Room check timed out. Please retry.");
+      }, 8000);
+      try {
+        const rpc = client.rpc("get_match_room_credentials", { p_match_id: match.id }).abortSignal(request.signal);
+        if (!open) {
+          // Keep secrets out of the response unless the player requested them.
+          const { data, error } = await rpc.select("released,release_at").single();
+          if (active && pending === request) {
+            setAvailable(error ? undefined : data?.released);
+            if (data) setReleaseAt(data.release_at);
+            setError(error || !data ? "Room status unavailable. Try again." : "");
+          }
+          return;
+        }
+        const { data, error } = await rpc.single();
+        if (!active || pending !== request) return;
+        if (error || !data || data.match_id !== match.id) {
+          setAvailable(undefined);
+          setError(error ? requestError(error) : "Room unavailable.");
+          setOpen(false);
+          setRoom(undefined);
+          return;
+        }
+        setReleaseAt(data.release_at);
+        setError("");
+        setAvailable(data.released);
+        setRoom(data.released && data.room_id && data.room_password
+          ? { id: data.room_id, password: data.room_password } : null);
+      } catch {
+        if (active && pending === request) {
+          setAvailable(undefined);
+          setRoom(undefined);
+          setOpen(false);
+          setError("Could not check access. Please retry.");
+        }
+      } finally {
+        clearTimeout(deadline);
+        if (pending === request) pending = undefined;
       }
-      const row = Array.isArray(data) ? data[0] : data;
-      setCreds(
-        row
-          ? {
-              room_id: row.room_id,
-              room_password: row.room_password,
-              released: row.released,
-            }
-          : null
-      );
+    }
+    function visibility() {
+      if (document.hidden) invalidate();
+      else void check();
+    }
+    // Realtime carries no secrets and never grants access. Discard even an
+    // in-flight response, then obtain a new authorization decision via M05.
+    const channel = open ? client.channel("room-state:" + match.id)
+      .on("postgres_changes", {
+        event: "UPDATE", schema: "public", table: "matches", filter: "id=eq." + match.id,
+      }, () => {
+        if (!active) return;
+        invalidate();
+        void check();
+      }).subscribe() : undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible && !open) void check();
+    });
+    observer.observe(card.current);
+    if (open) void check();
+    const timer = setInterval(check, open ? 10000 : 30000);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      active = false;
+      pending?.abort();
+      if (channel) void client.removeChannel(channel);
+      observer.disconnect();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [match.id, open, cancelled]);
+
+  async function copy(value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setFeedback(label + " copied.");
     } catch {
-      setError("The request could not be completed. Check your connection and retry.");
-    } finally {
-      setLoading(false);
+      setFeedback("Clipboard unavailable. Select the text to copy it manually.");
     }
   }
 
   return (
-    <div className="rounded border border-arena-border bg-arena-bg p-4">
+    <div ref={card} id={"room-" + match.id} className="room-pass scroll-mt-24 target:border-brand min-w-0 rounded border border-arena-border bg-arena-bg p-4 [overflow-wrap:anywhere]">
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-xs font-bold uppercase text-brand">
           Match #{match.match_number} · {match.map_name}
@@ -73,50 +157,36 @@ export function MatchCredentialsCard({ match, result }: Props) {
       </div>
       <p className="mt-1 font-bold text-arena-text">{match.title}</p>
       <p className="text-xs text-arena-muted">
-        Start: {formatDatePkt(match.scheduled_at)}
+        Start: <LocalTime value={match.scheduled_at} />
       </p>
-      <p className="text-xs text-arena-muted">
-        Room Release: {formatDatePkt(match.credentials_release_at)}
-      </p>
-
-      {error && (
-        <p role="alert" className="mt-2 text-xs text-arena-text">
-          {error}
-        </p>
-      )}
-
-      {creds ? (
-        creds.released && creds.room_id ? (
-          <div className="mt-3 rounded border border-brand/40 bg-brand/10 p-3 font-mono text-xs">
-            <p className="text-brand">
-              ROOM ID: <strong className="select-all text-arena-text">{creds.room_id}</strong>
-            </p>
-            <p className="mt-1 text-brand">
-              PASSWORD:{" "}
-              <strong className="select-all text-arena-text">{creds.room_password}</strong>
-            </p>
-          </div>
-        ) : creds.released ? (
-          <p className="mt-3 text-xs text-arena-muted">
-            Room credentials have not been entered by admins yet. Check again shortly.
-          </p>
-        ) : (
-          <p className="mt-3 flex items-center gap-1.5 text-xs text-arena-muted">
-            <Lock className="h-3.5 w-3.5" /> Locked until{" "}
-            {formatDatePkt(match.credentials_release_at)}.
-          </p>
-        )
+      {error && <p role="alert" className="mt-2 text-xs">{error}</p>}
+      {cancelled ? (
+        <p className="mt-3 text-xs text-arena-muted">Room unavailable for this cancelled match.</p>
       ) : (
-        <Button
-          variant="secondary"
-          size="sm"
-          className="mt-3 w-full"
-          onClick={revealCredentials}
-          disabled={loading} loading={loading}
-        >
-          <KeyRound className="h-3.5 w-3.5" />
-          {loading ? "Checking..." : "Reveal Room Credentials"}
-        </Button>
+        <>
+          {open && room ? (
+            <section className="mt-3 space-y-2 rounded border border-brand/40 bg-brand/10 p-3 text-xs">
+              <h4 className="font-bold uppercase text-brand">Room credentials available</h4>
+              <p>Room ID: <strong className="select-all font-mono">{room.id}</strong></p>
+              <Button size="sm" variant="secondary" onClick={() => copy(room.id, "Room ID")}>Copy ID</Button>
+              <p>Password: <strong className="select-all font-mono">{room.password}</strong></p>
+              <Button size="sm" variant="secondary" onClick={() => copy(room.password, "Password")}>Copy Password</Button>
+              <p role="status">{feedback}</p>
+            </section>
+          ) : (
+            <p className="mt-3 flex items-center gap-2 text-xs text-arena-muted" role="status">
+              {available ? <LockOpen className="size-4 shrink-0" /> : <Lock className="size-4 shrink-0" />}
+              {open && room === undefined ? "Checking access..." : available ? "Room credentials available"
+                : available === false ? (Date.parse(releaseAt) > Date.now() ? "Credentials not available yet" : "Credentials revoked or unavailable") : "Room details"}
+              {available === false && Date.parse(releaseAt) > Date.now() && <span><LocalTime value={releaseAt} /></span>}
+            </p>
+          )}
+          <Button variant="secondary" size="sm" className="mt-3 w-full whitespace-normal"
+            onClick={() => { setRoom(undefined); setFeedback(""); setError(""); setOpen(!open); }}>
+            <KeyRound className="size-4" />
+            {open ? "Hide credentials" : "Reveal Room Credentials"}
+          </Button>
+        </>
       )}
 
       {result && (

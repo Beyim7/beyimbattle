@@ -1,7 +1,9 @@
+import { failed } from "@/lib/query-status";
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import Script from "next/script";
 import "./globals.css";
+import "./mobile.css";
 import { createClient } from "@/lib/supabase/server";
 import { getViewerContext } from "@/lib/auth";
 import { Navbar, type NavbarViewer } from "@/components/layout/navbar";
@@ -35,6 +37,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  viewportFit: "cover",
   themeColor: "#050806",
   colorScheme: "dark",
 };
@@ -45,7 +48,7 @@ async function NavbarShell() {
 
   if (viewer.user && viewer.profile) {
     const supabase = await createClient();
-    const [{ data: wallet }, { count: unreadCount }] = await Promise.all([
+    const [{ data: wallet, error: walletError }, { count: unreadCount, error: unreadError }] = await Promise.all([
       supabase.from("wallets").select("balance, reserved_balance").eq("user_id", viewer.user.id).maybeSingle(),
       supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", viewer.user.id).eq("is_read", false),
     ]);
@@ -53,11 +56,11 @@ async function NavbarShell() {
       id: viewer.user.id,
       username: viewer.profile.username,
       isAdmin: viewer.isAdmin,
-      walletBalance: Math.max(0, (wallet?.balance ?? 0) - (wallet?.reserved_balance ?? 0)),
-      unreadNotifications: unreadCount ?? 0,
+      walletBalance: failed("navigation balance", walletError) || !wallet ? null : Math.max(0, (wallet?.balance ?? 0) - (wallet?.reserved_balance ?? 0)),
+      unreadNotifications: failed("unread count", unreadError) ? null : unreadCount,
     };
   }
-  return <Navbar viewer={navViewer} />;
+  return <InstallAppProvider><Navbar viewer={navViewer} /></InstallAppProvider>;
 }
 
 function NavbarSessionFallback() {
@@ -72,19 +75,22 @@ function NavbarSessionFallback() {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className="dark">
-      <body className="flex min-h-dvh flex-col bg-arena-bg font-sans text-arena-text antialiased">
+      <head>
         <Script id="beyim-beforeinstallprompt-capture" strategy="beforeInteractive">
           {`window.addEventListener("beforeinstallprompt", (event) => {
             event.preventDefault();
             window.__beyimDeferredInstallPrompt = event;
           });`}
         </Script>
-        <InstallAppProvider>
-          <Suspense fallback={<NavbarSessionFallback />}><NavbarShell /></Suspense>
-          <Suspense fallback={null}><NavigationProgress /></Suspense>
-          <div id="main-content" className="flex-1">{children}</div>
-          <Footer />
-        </InstallAppProvider>
+      </head>
+      <body className="flex min-h-dvh flex-col bg-arena-bg font-sans text-arena-text antialiased">
+        <Suspense fallback={<NavbarSessionFallback />}><NavbarShell /></Suspense>
+        <div id="main-content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
+          {/* Keep the host wrapper outside retries while the route tree resolves. */}
+          <Suspense fallback={null}>{children}</Suspense>
+        </div>
+        <Footer />
+        <Suspense fallback={null}><NavigationProgress /></Suspense>
       </body>
     </html>
   );

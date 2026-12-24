@@ -28,18 +28,56 @@ export const inviteMemberSchema = z.object({
   target_username: usernameSchema,
 });
 
+export const walletAmount = z.coerce.number().int("Enter whole PKR only").min(100, "Minimum is 100 PKR").max(100_000, "Maximum is 100,000 PKR");
+
+export const paymentLimits = z.object({
+  min_deposit: walletAmount,
+  max_deposit: walletAmount,
+  min_withdrawal: walletAmount,
+  max_withdrawal: walletAmount,
+}).refine(v => v.min_deposit <= v.max_deposit && v.min_withdrawal <= v.max_withdrawal,
+  "Minimum amounts cannot exceed maximum amounts.");
+
+const configuredLimit = z.union([z.number(), z.string().regex(/^\d+(?:\.0+)?$/)]).pipe(z.coerce.number().int().positive());
+export const paymentInstructions = z.object({
+  easypaisa_title: z.string().nullish().default(null),
+  easypaisa_account: z.string().nullish().default(null),
+  jazzcash_title: z.string().nullish().default(null),
+  jazzcash_account: z.string().nullish().default(null),
+  deposits_enabled: z.boolean(),
+  withdrawals_enabled: z.boolean(),
+  min_deposit: configuredLimit.transform(n => Math.max(100, n)),
+  max_deposit: configuredLimit.transform(n => Math.min(100000, n)),
+  min_withdrawal: configuredLimit.transform(n => Math.max(100, n)),
+  max_withdrawal: configuredLimit.transform(n => Math.min(100000, n)),
+}).refine(v => v.min_deposit <= v.max_deposit && v.min_withdrawal <= v.max_withdrawal);
+
 export const depositRequestSchema = z.object({
-  amount: z.coerce.number().int().positive("Enter a valid PKR integer amount"),
+  amount: walletAmount,
   payment_method: z.enum(["easypaisa", "jazzcash"]),
   sender_reference: z.string().trim().min(3, "Enter sender account name or number").max(120),
   transaction_reference: z.string().trim().min(4, "Transaction ID must be at least 4 characters").max(120),
 });
 
 export const withdrawalRequestSchema = z.object({
-  amount: z.coerce.number().int().positive("Enter a valid PKR integer amount"),
+  amount: walletAmount,
   payment_method: z.enum(["easypaisa", "jazzcash"]),
   recipient_details: z.string().trim().min(4, "Provide Easypaisa/JazzCash account title & number").max(240),
 });
+
+export function parseTournamentAmounts(entry: string, pool: string, slots: string, prizes: string) {
+  const whole = (value: string) => /^\d+$/.test(value) && Number.isSafeInteger(Number(value));
+  if (!whole(entry) || !whole(pool) || !whole(slots) || Number(slots) < 1 || Number(slots) > 2147483647) return null;
+  const distribution: { rank: string; amount: number }[] = [];
+  for (const line of prizes.split("\n").map(value => value.trim()).filter(Boolean)) {
+    const split = line.lastIndexOf(":");
+    const rank = line.slice(0, split).trim();
+    const amount = line.slice(split + 1).trim();
+    if (split < 1 || !rank || !whole(amount)) return null;
+    distribution.push({ rank, amount: Number(amount) });
+  }
+  return { entry_fee: Number(entry), prize_pool: Number(pool), total_slots: Number(slots), prize_distribution: distribution };
+}
 
 export const tournamentSaveSchema = z.object({
   id: z.string().uuid().nullable().optional(),

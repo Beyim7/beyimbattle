@@ -1,7 +1,9 @@
 "use client";
 
 import { Input, Label, Select } from "@/components/ui/input";
-import { pkt12HourPartsToWallClock, pktWallClockTo12HourParts } from "@/lib/utils";
+import { hourPartsToWallClock, wallClockTo12HourParts } from "@/lib/utils";
+import { epoch, formatInstant, localInput, possibleInstants } from "@/lib/timezone";
+import { useDeviceZone } from "./local-time";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -17,14 +19,23 @@ export function LocalDateTimeInput({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const current = pktWallClockTo12HourParts(value);
+  const zone = useDeviceZone();
+  // Keep unresolved wall times for editing. They have no offset and fail epoch validation.
+  const instant = epoch(value);
+  const wall = !zone ? "" : Number.isFinite(instant) ? localInput(value, zone) : value;
+  const current = wallClockTo12HourParts(wall);
+  const choices = zone ? possibleInstants(wall, zone) : [];
   const update = (field: "date" | "hour" | "minute" | "meridiem", next: string) => {
     const merged = { ...current, [field]: next };
-    onChange(pkt12HourPartsToWallClock(merged.date, merged.hour, merged.minute, merged.meridiem));
+    if (!zone) return;
+    const nextWall = hourPartsToWallClock(merged.date, merged.hour, merged.minute, merged.meridiem);
+    if (nextWall === wall) return;
+    const options = possibleInstants(nextWall, zone);
+    onChange(options.length === 1 ? options[0] : nextWall);
   };
 
   return (
-    <fieldset className="min-w-0">
+    <fieldset className="min-w-0" disabled={!zone}>
       <Label htmlFor={`${id}-date`}>{label}</Label>
       <Input
         id={`${id}-date`}
@@ -62,7 +73,16 @@ export function LocalDateTimeInput({
           <option value="PM">PM</option>
         </Select>
       </div>
-      <p className="mt-1 text-[11px] text-arena-muted">Pakistan Standard Time · UTC+05:00</p>
+      <p className="mt-1 text-xs text-arena-muted">{zone ?? "Detecting time zone..."}</p>
+      {zone && wall && !choices.length && <p role="alert">This local time does not exist. Choose another time.</p>}
+      {zone && choices.length > 1 && (
+        <Select required aria-label={label+" daylight saving occurrence"}
+          value={choices.find(c => Math.floor(instant/60000) === epoch(c)/60000) ?? ""}
+          onChange={event => onChange(event.target.value || wall)}>
+          <option value="">This time occurs twice. Choose one.</option>
+          {choices.map(c => <option key={c} value={c}>{formatInstant(c,zone)}</option>)}
+        </Select>
+      )}
     </fieldset>
   );
 }

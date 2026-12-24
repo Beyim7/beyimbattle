@@ -1,7 +1,9 @@
+import { FilterPanel } from "@/components/ui/filter-panel";
+import { failed } from "@/lib/query-status";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 export const metadata = {
   title: "Leaderboard",
@@ -15,13 +17,13 @@ export default async function LeaderboardPage({
   searchParams: Promise<{ tournament?: string; mode?: string; season?: string }>;
 }) {
   const params = await searchParams;
-  const tournamentFilter = params.tournament ?? "";
-  const modeFilter = params.mode ?? "";
-  const seasonFilter = params.season ?? "";
+  const tournamentFilter = typeof params.tournament === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.tournament) ? params.tournament : "";
+  const modeFilter = typeof params.mode === "string" ? params.mode : "";
+  const seasonFilter = typeof params.season === "string" ? params.season : "";
 
   const supabase = await createClient();
 
-  const [{ data: tournaments }, { data: entries }] = await Promise.all([
+  const [{ data: tournaments, error: filterError }, { data: entries, error: rankingError }] = await Promise.all([
     supabase
       .from("tournaments")
       .select("id, title, slug, season, tournament_type")
@@ -31,11 +33,13 @@ export default async function LeaderboardPage({
       let q = supabase
         .from("leaderboard_entries")
         .select(
-          "*, tournaments(title, slug), public_profiles:user_id(username, pubg_player_name), teams:team_id(name)"
+          "id,display_name,mode,season,matches_played,wins,kills,placement_points,total_points,achievements,tournaments!inner(title,slug)"
         )
+        .neq("tournaments.status", "draft")
         .order("total_points", { ascending: false })
         .order("wins", { ascending: false })
-        .order("kills", { ascending: false });
+        .order("kills", { ascending: false })
+        .order("id");
 
       if (tournamentFilter) q = q.eq("tournament_id", tournamentFilter);
       if (modeFilter && ["solo", "duo", "squad"].includes(modeFilter)) {
@@ -46,81 +50,81 @@ export default async function LeaderboardPage({
     })(),
   ]);
 
+  if (failed("leaderboard filters", filterError)) throw new Error("Filters unavailable");
   const seasons = Array.from(
     new Set((tournaments ?? []).map((t) => t.season).filter(Boolean))
   );
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <main className="competition-screen mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="mb-8">
-        <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">
-          ● Verified Standings
-        </p>
+        <p className="arena-kicker">Verified standings</p>
         <h1 className="mt-2 font-display text-4xl font-black uppercase tracking-tight sm:text-5xl">
           Official Leaderboard
         </h1>
-        <p className="mt-2 max-w-2xl text-sm text-arena-muted">
+        <p className="mt-2 hidden max-w-2xl text-sm md:block text-arena-muted">
           Rankings calculated automatically from verified PUBG Mobile match placements and eliminations.
         </p>
       </div>
 
       <form
         method="get"
-        className="arena-panel mb-8 grid gap-3 rounded p-4 sm:grid-cols-2 lg:grid-cols-4"
+        key={JSON.stringify([tournamentFilter,modeFilter,seasonFilter])}
+        className="competition-filters arena-panel mb-8 grid gap-3 rounded p-4 sm:grid-cols-2 lg:grid-cols-4"
       >
-        <select
-          name="tournament"
-          defaultValue={tournamentFilter}
-          aria-label="Filter by tournament"
-          className="min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text focus:border-brand focus:outline-none"
-        >
-          <option value="">All Tournaments</option>
-          {(tournaments ?? []).map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.title}
-            </option>
-          ))}
-        </select>
+        <FilterPanel active={[tournamentFilter,modeFilter,seasonFilter].filter(Boolean).length}>
+          <select
+            name="tournament"
+            defaultValue={tournamentFilter}
+            aria-label="Filter by tournament"
+            className="min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text focus:border-brand focus:outline-none"
+          >
+            <option value="">All Tournaments</option>
+            {(tournaments ?? []).map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.title}
+              </option>
+            ))}
+          </select>
 
-        <select
-          name="mode"
-          defaultValue={modeFilter}
-          aria-label="Filter by mode"
-          className="min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text focus:border-brand focus:outline-none"
-        >
-          <option value="">All Modes (Solo/Duo/Squad)</option>
-          <option value="solo">Solo</option>
-          <option value="duo">Duo</option>
-          <option value="squad">Squad</option>
-        </select>
+          <select
+            name="mode"
+            defaultValue={modeFilter}
+            aria-label="Filter by mode"
+            className="min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text focus:border-brand focus:outline-none"
+          >
+            <option value="">All modes</option>
+            <option value="solo">Solo</option>
+            <option value="duo">Duo</option>
+            <option value="squad">Squad</option>
+          </select>
 
-        <select
-          name="season"
-          defaultValue={seasonFilter}
-          aria-label="Filter by season"
-          className="min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text focus:border-brand focus:outline-none"
-        >
-          <option value="">All Seasons</option>
-          {seasons.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
+          <select
+            name="season"
+            defaultValue={seasonFilter}
+            aria-label="Filter by season"
+            className="min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text focus:border-brand focus:outline-none"
+          >
+            <option value="">All Seasons</option>
+            {seasons.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </FilterPanel>
 
         <div className="flex gap-2">
           <Button type="submit" variant="primary" className="flex-1">
             Filter
           </Button>
-          <Link href="/leaderboard">
-            <Button type="button" variant="secondary">
+          <Link href="/leaderboard" className={buttonVariants({ variant: "secondary" })}>
               Reset
-            </Button>
-          </Link>
+            </Link>
         </div>
       </form>
 
-      {!entries || entries.length === 0 ? (
+      {failed("leaderboard", rankingError) ? <p role="alert">Rankings are temporarily unavailable. Please try again later.</p> : !entries || entries.length === 0 ? (
         <div className="arena-panel rounded p-12 text-center">
           <h2 className="font-display text-2xl font-bold uppercase">
             No verified standings yet
@@ -130,7 +134,7 @@ export default async function LeaderboardPage({
           </p>
         </div>
       ) : (
-        <div className="arena-panel overflow-x-auto rounded">
+        <div className="rankings arena-panel overflow-x-auto rounded">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">Verified PUBG Mobile tournament leaderboard</caption>
             <thead className="border-b border-arena-border text-[11px] uppercase tracking-wider text-arena-muted">
@@ -179,19 +183,19 @@ export default async function LeaderboardPage({
                     <td className="px-4 py-3 font-mono text-xs uppercase text-arena-muted">
                       {row.mode} · {row.season}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono">
+                    <td data-label="Played" className="px-4 py-3 text-right font-mono">
                       {row.matches_played}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono">
+                    <td data-label="Wins" className="px-4 py-3 text-right font-mono">
                       {row.wins}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono">
+                    <td data-label="Kills" className="px-4 py-3 text-right font-mono">
                       {row.kills}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono">
+                    <td data-label="Place pts" className="px-4 py-3 text-right font-mono">
                       {row.placement_points}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono font-black text-brand">
+                    <td data-label="Points" className="px-4 py-3 text-right font-mono font-black text-brand">
                       {row.total_points}
                     </td>
                     <td className="px-4 py-3">

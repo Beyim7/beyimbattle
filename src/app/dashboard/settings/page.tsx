@@ -1,3 +1,4 @@
+import { failed } from "@/lib/query-status";
 import { requirePlayerContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getSignedStorageUrl } from "@/lib/storage";
@@ -13,7 +14,7 @@ export default async function DashboardSettingsPage() {
   const viewer = await requirePlayerContext();
   const supabase = await createClient();
 
-  const [avatarUrl, { data: tickets }] = await Promise.all([
+  const [avatarUrl, { data: tickets, error: ticketsError }] = await Promise.all([
     getSignedStorageUrl("profile-images", viewer.profile.avatar_url),
     supabase
       .from("support_tickets")
@@ -22,6 +23,9 @@ export default async function DashboardSettingsPage() {
       .order("created_at", { ascending: false })
       .limit(10),
   ]);
+  if (failed("settings read", ticketsError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   return (
     <div className="space-y-6">

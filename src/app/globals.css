@@ -56,6 +56,7 @@
     background-color: var(--arena-bg);
     color: var(--arena-text);
     scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
   }
 
   body {
@@ -74,6 +75,14 @@
   ::selection {
     background-color: var(--arena-brand);
     color: var(--arena-brand-dark);
+  }
+
+  :where(main, #main-content, aside) {
+    overflow-wrap: anywhere;
+  }
+
+  select, input, textarea {
+    min-width: 0;
   }
 }
 
@@ -97,9 +106,77 @@
   }
 
   .arena-panel-interactive:hover {
-    border-color: var(--arena-border-strong);
+    border-color: rgb(var(--arena-brand-rgb) / .5);
     background-color: var(--arena-elevated);
   }
+
+  .arena-kicker {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    color: var(--arena-brand);
+    font: 700 .75rem/1.5 var(--font-mono);
+    letter-spacing: .16em;
+    text-transform: uppercase;
+  }
+  .arena-kicker::before {
+    content: "";
+    width: 1.75rem;
+    height: .8rem;
+    transform: skewX(-24deg);
+    background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 9px);
+  }
+  .arena-headline {
+    font-size: clamp(3.7rem, 10vw, 8.5rem);
+    letter-spacing: -.055em;
+    line-height: .91;
+  }
+  .arena-hero-art {
+    position: absolute;
+    inset: 0 0 0 18%;
+    z-index: -1;
+  }
+  .arena-hero-art img {
+    filter: saturate(1.25) contrast(1.08);
+  }
+  .arena-hero-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, var(--arena-bg), rgb(5 8 6 / .76) 15%, transparent 55%),
+      linear-gradient(0deg, var(--arena-bg), transparent 46%);
+  }
+  @media (max-width: 63.99rem) {
+    .arena-hero-art { inset: 0 0 auto; height: 85%; }
+    .arena-hero-art img { object-position: 36% center; }
+    .arena-hero-art::after {
+      background: linear-gradient(90deg, rgb(5 8 6 / .98), rgb(5 8 6 / .65) 40%, transparent 90%),
+                  linear-gradient(0deg, var(--arena-bg) 5%, transparent 85%);
+    }
+    .arena-headline { font-size: clamp(3.6rem, 15vw, 6rem); }
+  }
+  @media (min-width: 768px) {
+    .event-grid > a:only-child {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(22rem, 1fr);
+    }
+    .event-grid > a:only-child > div:first-child {
+      aspect-ratio: auto;
+      border-bottom: 0;
+    }
+    .event-grid > a:only-child > div:last-child { padding: clamp(1.5rem, 3vw, 3rem); }
+    .event-grid > a:only-child h3 { font-size: 2rem; line-height: 1.1; }
+  }
+}
+
+@media (max-width: 639px) {
+  :is(input:not([type=checkbox],[type=radio],[type=hidden]), select, textarea) {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .arena-hero-art { height: 62%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

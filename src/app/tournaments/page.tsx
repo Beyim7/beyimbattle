@@ -1,14 +1,13 @@
+import { FilterPanel } from "@/components/ui/filter-panel";
+import { TournamentCard } from "@/components/tournaments/tournament-card";
+import { ListingRefresh } from "@/components/tournaments/listing-refresh";
+import { redirect } from "next/navigation";
+import { failed } from "@/lib/query-status";
+import { nextListingChange, publicTournamentQuery } from "@/lib/home-tournaments";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import {
-  formatDatePkt,
-  formatPkr,
-  getTournamentStatusLabel,
-  PUBG_MAPS,
-} from "@/lib/utils";
-import { getPublicStorageUrl } from "@/lib/storage";
-import { Badge, statusToTone } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { PUBG_MAPS } from "@/lib/utils";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 export const metadata = {
   title: "Tournaments",
@@ -28,18 +27,18 @@ export default async function TournamentsPage({
   }>;
 }) {
   const params = await searchParams;
-  const q = (params.q ?? "").trim();
-  const mode = params.mode ?? "";
-  const status = params.status ?? "";
-  const mapFilter = params.map ?? "";
-  const page = Math.max(1, Number(params.page ?? 1) || 1);
+  const first = (value?: string | string[]) => Array.isArray(value) ? value[0] : value;
+  const q = (first(params.q) ?? "").trim();
+  const mode = first(params.mode) ?? "";
+  const status = first(params.status) ?? "";
+  const mapFilter = first(params.map) ?? "";
+  const requested = Number(first(params.page));
+  const page = Number.isSafeInteger(requested * 12) && Number.isInteger(requested) && requested > 0 ? requested : 1;
   const pageSize = 12;
 
   const supabase = await createClient();
-  let query = supabase
-    .from("tournaments")
-    .select("*", { count: "exact" })
-    .neq("status", "draft");
+  const now = new Date().toISOString();
+  let query = publicTournamentQuery(supabase, now, status);
 
   if (q) {
     query = query.ilike("title", `%${q}%`);
@@ -47,223 +46,136 @@ export default async function TournamentsPage({
   if (mode && ["solo", "duo", "squad"].includes(mode)) {
     query = query.eq("tournament_type", mode);
   }
-  if (
-    status &&
-    [
-      "published",
-      "registration_open",
-      "registration_closed",
-      "ongoing",
-      "completed",
-      "cancelled",
-    ].includes(status)
-  ) {
-    query = query.eq("status", status);
-  }
   if (mapFilter) {
     query = query.eq("map_name", mapFilter);
   }
 
   const from = (page - 1) * pageSize;
-  const { data: tournaments, count } = await query
+  const { data: tournaments, error, count } = await query
     .order("is_featured", { ascending: false })
     .order("tournament_starts_at", { ascending: true })
+    .order("id")
     .range(from, from + pageSize - 1);
 
+  if (page > 1 && (error?.code === "PGRST103" || (!error && !tournaments?.length))) {
+    redirect("/tournaments?" + new URLSearchParams({ q, mode, status, map: mapFilter }));
+  }
+  if (failed("tournament list", error)) throw new Error("Tournament list unavailable");
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <main className="competition-screen mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <ListingRefresh rendered={Date.parse(now)} at={nextListingChange(tournaments ?? [], Date.parse(now))} />
       <div className="mb-8">
-        <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">
-          ● Active Competition Circuit
-        </p>
+        <p className="arena-kicker">Competition calendar</p>
         <h1 className="mt-2 font-display text-4xl font-black uppercase tracking-tight sm:text-5xl">
           PUBG Mobile Tournaments
         </h1>
-        <p className="mt-2 max-w-2xl text-sm text-arena-muted">
-          Filter upcoming and live Solo, Duo, and Squad tournaments across Erangel, Miramar, Sanhok, and Livik.
+        <p className="mt-2 hidden max-w-2xl text-sm md:block text-arena-muted">
+          Choose a lobby by format, status or map. Times are shown in your device time zone.
         </p>
       </div>
 
       {/* Filters */}
       <form
         method="get"
-        className="arena-panel mb-8 grid gap-3 rounded p-4 sm:grid-cols-2 lg:grid-cols-5"
+        key={JSON.stringify([q, mode, status, mapFilter])}
+        className="competition-filters arena-panel mb-6 grid gap-3 rounded p-4 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1.25fr_1fr_auto]"
       >
         <input
           type="search"
           name="q"
           defaultValue={q}
-          placeholder="Search tournament name..."
+          placeholder="Find a tournament"
           aria-label="Search tournaments"
-          className="min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text placeholder:text-arena-muted/60 focus:border-brand focus:outline-none"
+          className="min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text placeholder:text-arena-muted focus:border-brand focus:outline-none"
         />
 
-        <select
-          name="mode"
-          defaultValue={mode}
-          aria-label="Filter by mode"
-          className="min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text focus:border-brand focus:outline-none"
-        >
-          <option value="">All Formats (Solo/Duo/Squad)</option>
-          <option value="solo">Solo</option>
-          <option value="duo">Duo</option>
-          <option value="squad">Squad</option>
-        </select>
+        <FilterPanel active={[mode,status,mapFilter].filter(Boolean).length}>
+          <select
+            name="mode"
+            defaultValue={mode}
+            aria-label="Filter by mode"
+            className="min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text focus:border-brand focus:outline-none"
+          >
+            <option value="">All formats</option>
+            <option value="solo">Solo</option>
+            <option value="duo">Duo</option>
+            <option value="squad">Squad</option>
+          </select>
 
-        <select
-          name="status"
-          defaultValue={status}
-          aria-label="Filter by status"
-          className="min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text focus:border-brand focus:outline-none"
-        >
-          <option value="">All Statuses</option>
-          <option value="registration_open">Registration Open</option>
-          <option value="published">Upcoming</option>
-          <option value="ongoing">Live</option>
-          <option value="registration_closed">Registration Closed</option>
-          <option value="completed">Completed</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
+          <select
+            name="status"
+            defaultValue={status}
+            aria-label="Filter by status"
+            className="min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text focus:border-brand focus:outline-none"
+          >
+            <option value="">All Statuses</option>
+            <option value="registration_open">Registration Open</option>
+            <option value="published">Upcoming</option>
+            <option value="ongoing">Live</option>
+            <option value="registration_closed">Registration Closed</option>
+          </select>
 
-        <select
-          name="map"
-          defaultValue={mapFilter}
-          aria-label="Filter by map"
-          className="min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text focus:border-brand focus:outline-none"
-        >
-          <option value="">All Maps</option>
-          {PUBG_MAPS.map((m) => (
-            <option key={m} value={m}>
-              {m}
-            </option>
-          ))}
-        </select>
+          <select
+            name="map"
+            defaultValue={mapFilter}
+            aria-label="Filter by map"
+            className="min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text focus:border-brand focus:outline-none"
+          >
+            <option value="">All Maps</option>
+            {PUBG_MAPS.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </FilterPanel>
 
-        <div className="flex gap-2">
+        <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
           <Button type="submit" variant="primary" className="flex-1">
             Apply
           </Button>
-          <Link href="/tournaments">
-            <Button type="button" variant="secondary">
+          <Link href="/tournaments" className={buttonVariants({ variant: "secondary" })}>
               Reset
-            </Button>
-          </Link>
+            </Link>
         </div>
       </form>
 
       {!tournaments || tournaments.length === 0 ? (
         <div className="arena-panel rounded p-12 text-center">
           <h2 className="font-display text-2xl font-bold uppercase text-arena-text">
-            No matching tournaments
+            {q || mode || status || mapFilter ? "No matching tournaments" : "No upcoming or live tournaments"}
           </h2>
           <p className="mt-2 text-sm text-arena-muted">
-            Adjust your filters or check back later for newly published lobbies.
+            {q || mode || status || mapFilter ? (
+              <Link href="/tournaments" className="font-bold text-brand underline underline-offset-4">Clear all filters</Link>
+            ) : "Check back for newly published lobbies."}
           </p>
         </div>
       ) : (
         <>
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {tournaments.map((t) => {
-              const banner = getPublicStorageUrl("tournament-banners", t.banner_url);
-              const slotsLeft = Math.max(0, t.total_slots - t.registered_slots);
-              return (
-                <article
-                  key={t.id}
-                  className="arena-panel-interactive flex flex-col overflow-hidden rounded"
-                >
-                  {banner ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={banner}
-                      alt={t.title}
-                      className="aspect-video w-full border-b border-arena-border object-cover"
-                    />
-                  ) : (
-                    <div className="flex aspect-[16/7] items-end border-b border-arena-border bg-gradient-to-br from-brand/15 via-arena-surface to-arena-bg p-4">
-                      <span className="font-mono text-xs font-bold uppercase tracking-widest text-brand">
-                        {t.season} · {t.map_name}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="flex flex-1 flex-col justify-between p-5">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold uppercase text-brand">
-                          {t.tournament_type} · {t.map_name} · {t.match_type}
-                        </span>
-                        <Badge tone={statusToTone(t.status)}>
-                          {getTournamentStatusLabel(t.status)}
-                        </Badge>
-                      </div>
-
-                      <h2 className="mt-2.5 font-display text-2xl font-bold uppercase text-arena-text">
-                        {t.title}
-                      </h2>
-
-                      <p className="mt-1 text-xs text-arena-muted">
-                        Starts {formatDatePkt(t.tournament_starts_at)}
-                      </p>
-
-                      <div className="mt-4 grid grid-cols-3 gap-2 border-y border-arena-border py-3 text-xs">
-                        <div>
-                          <span className="block text-arena-muted">Entry</span>
-                          <span className="font-mono font-bold text-arena-text">
-                            {Number(t.entry_fee) === 0
-                              ? "FREE"
-                              : formatPkr(t.entry_fee)}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="block text-arena-muted">Prize Pool</span>
-                          <span className="font-mono font-bold text-brand">
-                            {formatPkr(t.prize_pool)}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="block text-arena-muted">Slots Left</span>
-                          <span className="font-mono font-bold text-arena-text">
-                            {slotsLeft}/{t.total_slots}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <Link href={`/tournaments/${t.slug}`} className="mt-5 block">
-                      <Button variant="primary" className="w-full">
-                        View Tournament Details
-                      </Button>
-                    </Link>
-                  </div>
-                </article>
-              );
-            })}
+          <h2 className="mb-4 font-mono text-xs font-bold uppercase tracking-wider text-arena-muted">
+            {count} {count === 1 ? "tournament" : "tournaments"} &middot; Featured first
+          </h2>
+          <div className="event-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {tournaments.map(t => <TournamentCard key={t.id} event={t} now={Date.parse(now)} />)}
           </div>
 
           {totalPages > 1 && (
             <div className="mt-8 flex items-center justify-center gap-3">
               {page > 1 && (
-                <Link
-                  href={`/tournaments?page=${page - 1}&q=${encodeURIComponent(q)}&mode=${mode}&status=${status}&map=${mapFilter}`}
-                >
-                  <Button variant="secondary" size="sm">
+                <Link href={`/tournaments?page=${page - 1}&q=${encodeURIComponent(q)}&mode=${encodeURIComponent(mode)}&status=${encodeURIComponent(status)}&map=${encodeURIComponent(mapFilter)}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                     Previous
-                  </Button>
-                </Link>
+                  </Link>
               )}
               <span className="font-mono text-xs text-arena-muted">
                 Page {page} of {totalPages}
               </span>
               {page < totalPages && (
-                <Link
-                  href={`/tournaments?page=${page + 1}&q=${encodeURIComponent(q)}&mode=${mode}&status=${status}&map=${mapFilter}`}
-                >
-                  <Button variant="secondary" size="sm">
+                <Link href={`/tournaments?page=${page + 1}&q=${encodeURIComponent(q)}&mode=${encodeURIComponent(mode)}&status=${encodeURIComponent(status)}&map=${encodeURIComponent(mapFilter)}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                     Next
-                  </Button>
-                </Link>
+                  </Link>
               )}
             </div>
           )}

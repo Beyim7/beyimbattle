@@ -30,7 +30,7 @@ export default function ForgotPasswordPage() {
         }
       );
       if (resetError) {
-        setError(resetError.message);
+        setError("Could not send a reset link. Please retry later.");
         return;
       }
       setSent(true);

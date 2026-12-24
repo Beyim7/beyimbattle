@@ -79,16 +79,18 @@ export async function POST(request: Request) {
     });
 
   if (uploadErr) {
-    return NextResponse.json({ error: uploadErr.message }, { status: 400 });
+    console.error("Storage upload failed", kind, uploadErr.name);
+    return NextResponse.json({ error: "Upload failed. Please retry." }, { status: 400 });
   }
 
   if (kind === "avatar") {
     const { error: profileErr } = await supabase
       .from("profiles")
       .update({ avatar_url: objectPath })
-      .eq("id", user.id);
+      .eq("id", user.id).select("id").single();
     if (profileErr) {
-      return NextResponse.json({ error: profileErr.message }, { status: 400 });
+      console.error("Avatar update failed", profileErr.code);
+      return NextResponse.json({ error: "Could not save avatar." }, { status: 400 });
     }
   }
 

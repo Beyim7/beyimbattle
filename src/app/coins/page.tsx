@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, CircleDollarSign, Wallet } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = {
   title: "BEYIM BATTLE Coins",
@@ -59,9 +59,7 @@ export default function CoinsPage() {
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-arena-muted">Conversion rate</p>
           <p className="mt-1 font-display text-3xl font-black text-brand">1 Coin = 1 PKR</p>
         </div>
-        <Link href="/dashboard/wallet">
-          <Button variant="primary"><Wallet className="h-4 w-4" /> Open My Wallet <ArrowRight className="h-4 w-4" /></Button>
-        </Link>
+        <Link prefetch={false} href="/dashboard/wallet" className={buttonVariants({ variant: "primary" })}><Wallet className="h-4 w-4" /> Open My Wallet <ArrowRight className="h-4 w-4" /></Link>
       </section>
 
       <div className="grid gap-6 md:grid-cols-2">
@@ -89,7 +87,7 @@ export default function CoinsPage() {
         <ul className="mt-3 list-disc space-y-2 pl-5">
           <li>1 Coin represents 1 PKR.</li>
           <li>Deposits require manual receipt verification; withdrawals require admin approval.</li>
-          <li>Deposits and withdrawals are not instant. Actual processing times and applicable rules follow existing platform settings.</li>
+          <li>Deposit and withdrawal amounts are 100?100,000 PKR. Manual processing takes up to 24 hours. Withdrawal fee is 0 PKR.</li>
           <li>Use your private wallet page to view your own transaction history and request statuses.</li>
         </ul>
       </aside>

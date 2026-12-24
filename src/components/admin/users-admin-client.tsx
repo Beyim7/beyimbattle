@@ -1,4 +1,5 @@
 "use client";
+import { requestError } from "@/lib/query-status";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -57,7 +58,7 @@ export function UsersAdminClient({
         p_role: newRole,
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setMessage("User role updated.");
@@ -92,7 +93,7 @@ export function UsersAdminClient({
         p_member_user_id: userId,
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setMessage("Team member removed.");

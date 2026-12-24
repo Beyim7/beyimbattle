@@ -2,16 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { formatPkr } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { createSubmissionLock } from "@/lib/loading/submission-lock";
+import { rosterSize } from "@/lib/home-tournaments";
 import { Badge, statusToTone } from "@/components/ui/badge";
 
 type LobbySlot = { slot_number: number; is_available: boolean };
 
 interface Props {
+  canManage:boolean;
   lobbySlots: LobbySlot[];
   lobbySlotsError: string | null;
   tournament: {
@@ -23,6 +25,7 @@ interface Props {
     registration_status: string;
     registration_opens_at: string;
     registration_closes_at: string;
+    tournament_starts_at: string;
     slotsRemaining: number;
   };
   isAuthenticated: boolean;
@@ -44,6 +47,7 @@ interface Props {
 }
 
 export function JoinTournamentPanel({
+  canManage,
   tournament,
   lobbySlots,
   lobbySlotsError,
@@ -56,18 +60,15 @@ export function JoinTournamentPanel({
   const supabase = createClient();
   const submissionLock = useRef(createSubmissionLock());
   const router = useRouter();
-  const requiredRosterSize =
-    tournament.tournament_type === "solo"
-      ? 1
-      : tournament.tournament_type === "duo"
-        ? 2
-        : 4;
+  const usePath = usePathname();
+  const requiredRosterSize = rosterSize(tournament.tournament_type);
 
   const readyTeams = eligibleTeams.filter(
     (t) => t.memberCount === requiredRosterSize && t.missingUidCount === 0
   );
 
-  const [selectedTeamId, setSelectedTeamId] = useState(readyTeams[0]?.id ?? "");
+  const [chosenTeam, setSelectedTeamId] = useState("");
+  const selectedTeamId = readyTeams.some(team => team.id === chosenTeam) ? chosenTeam : readyTeams[0]?.id ?? "";
   const [currentLobbySlots, setCurrentLobbySlots] = useState<LobbySlot[]>(lobbySlots);
   const [slotAvailabilityError, setSlotAvailabilityError] = useState<string | null>(lobbySlotsError);
   const [selectedSlot, setSelectedSlot] = useState<number | null>(lobbySlots.find((slot) => slot.is_available)?.slot_number ?? null);
@@ -96,14 +97,33 @@ export function JoinTournamentPanel({
       ?? slots.find((slot) => slot.is_available)?.slot_number ?? null);
   }
 
-  const now = Date.now();
-  const isRegOpen =
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const boundaries = [tournament.registration_opens_at, tournament.registration_closes_at, tournament.tournament_starts_at]
+      .map(value => Date.parse(value)).sort((a,b) => a-b);
+    let timer: ReturnType<typeof setTimeout>;
+    function update() {
+      const time = Date.now();
+      setNow(time);
+      const next = boundaries.find(boundary => boundary > time);
+      clearTimeout(timer);
+      if (next) timer = setTimeout(update, Math.min(next - time, 2147483647));
+    }
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [tournament.registration_opens_at, tournament.registration_closes_at, tournament.tournament_starts_at]);
+  const isRegOpen = now !== null &&
     tournament.status === "registration_open" &&
     tournament.registration_status === "open" &&
+    now < Date.parse(tournament.tournament_starts_at) &&
     now >= new Date(tournament.registration_opens_at).getTime() &&
     now < new Date(tournament.registration_closes_at).getTime();
 
-  const canCancel =
+  const canCancel = now !== null && canManage &&
     existingReg &&
     now < new Date(tournament.registration_closes_at).getTime() &&
     !["ongoing", "completed", "cancelled"].includes(tournament.status);
@@ -120,6 +140,9 @@ export function JoinTournamentPanel({
       await refreshSlotAvailability(selectedSlot ?? undefined);
       return;
     }
+    if (tournament.entry_fee > 0 && !window.confirm(
+      `Join ${tournament.title} in slot #${selectedSlot} for ${formatPkr(tournament.entry_fee)} from your wallet?`
+    )) return;
     if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
@@ -131,15 +154,21 @@ export function JoinTournamentPanel({
       });
 
       if (rpcErr) {
-        setError(rpcErr.message);
+        console.error("Registration failed", rpcErr.code);
+        setError("Could not register. Check slot availability, eligibility and balance.");
         await refreshSlotAvailability(attemptedSlot);
         return;
       }
 
-      const joinedSlot = registration?.slot_number ?? attemptedSlot;
+      if (!registration?.slot_number || !["pending","confirmed"].includes(registration.registration_status)) {
+        setError("Registration status unknown. Check your dashboard before retrying.");
+        router.refresh();
+        return;
+      }
+      const joinedSlot = registration.slot_number;
       setCurrentLobbySlots((slots) => slots.map((slot) => slot.slot_number === joinedSlot ? { ...slot, is_available: false } : slot));
       setSelectedSlot(null);
-      setSuccess(`Registration confirmed in lobby slot #${joinedSlot}. Check your Dashboard for match room details.`);
+      setSuccess(registration.registration_status === "pending" ? "Registration submitted for review. Lobby slot #" + joinedSlot : `Registration confirmed in lobby slot #${joinedSlot}. Check your Dashboard for match room details.`);
       router.refresh();
     } catch {
       setError("Tournament request failed. Check your connection and retry.");
@@ -150,7 +179,8 @@ export function JoinTournamentPanel({
   }
 
   async function handleCancel() {
-    if (!existingReg) return;
+    if (!existingReg || !canCancel) return;
+    if (!window.confirm(`Cancel your registration for ${tournament.title}? Your lobby slot may be taken by another player.`)) return;
     setError("");
     setSuccess("");
     if (!submissionLock.current.acquire()) return;
@@ -163,7 +193,8 @@ export function JoinTournamentPanel({
         }
       );
       if (rpcErr) {
-        setError(rpcErr.message);
+        console.error("Cancellation failed", rpcErr.code);
+        setError("Could not cancel your registration. Please try again.");
         return;
       }
       setSuccess(
@@ -227,27 +258,23 @@ export function JoinTournamentPanel({
 
       <div className="mt-5 space-y-4">
         {!isAuthenticated ? (
-          <Link href="/login" className="block">
-            <Button variant="primary" className="w-full" size="lg">
-              Sign in to Register
-            </Button>
-          </Link>
+          <Link href={"/login?next="+encodeURIComponent(usePath)} className={buttonVariants({ variant: "primary", size: "lg", className: "w-full" })}>
+              {isRegOpen && tournament.slotsRemaining >= requiredRosterSize ? "Sign in to register" : "Sign in to check your entry"}
+            </Link>
         ) : existingReg ? (
           <div className="space-y-3">
             <div className="flex items-center justify-between rounded border border-brand/40 bg-brand/10 px-3 py-2.5">
               <span className="text-xs font-bold uppercase text-brand">
-                You are registered
+                {existingReg.registration_status === "pending" ? "Awaiting review" : "You are registered"}
               </span>
               <Badge tone={statusToTone(existingReg.registration_status)}>
                 {existingReg.registration_status}
               </Badge>
             </div>
             {existingReg.slot_number !== null && <p className="rounded border border-brand/40 bg-brand/10 px-3 py-2 text-xs font-bold text-brand">Assigned lobby slot #{existingReg.slot_number}</p>}
-            <Link href="/dashboard/tournaments" className="block">
-              <Button variant="secondary" className="w-full">
+            <Link href="/dashboard/tournaments" className={buttonVariants({ variant: "secondary", className: "w-full" })}>
                 View Match &amp; Room Credentials
-              </Button>
-            </Link>
+              </Link>
             {canCancel && (
               <Button
                 variant="danger"
@@ -259,6 +286,8 @@ export function JoinTournamentPanel({
               </Button>
             )}
           </div>
+        ) : now === null ? (
+          <p role="status">Checking registration window…</p>
         ) : !isRegOpen ? (
           <p className="rounded border border-arena-border bg-arena-bg p-3 text-xs text-arena-muted">
             Registration is currently closed for this tournament.
@@ -273,22 +302,18 @@ export function JoinTournamentPanel({
               Insufficient wallet balance. Deposit at least{" "}
               {formatPkr(tournament.entry_fee - walletBalance)} to enter.
             </p>
-            <Link href="/dashboard/wallet" className="block">
-              <Button variant="primary" className="w-full">
+            <Link href="/dashboard/wallet" className={buttonVariants({ variant: "primary", className: "w-full" })}>
                 Deposit PKR in Wallet
-              </Button>
-            </Link>
+              </Link>
           </div>
         ) : tournament.tournament_type === "solo" && !hasPubgUid ? (
           <div className="space-y-3">
             <p className="rounded border border-arena-borderStrong bg-arena-elevated p-3 text-xs text-arena-muted">
               Add your PUBG Mobile Character ID (UID) in your profile settings before entering.
             </p>
-            <Link href="/dashboard/settings" className="block">
-              <Button variant="primary" className="w-full">
+            <Link href="/dashboard/settings" className={buttonVariants({ variant: "primary", className: "w-full" })}>
                 Update PUBG UID
-              </Button>
-            </Link>
+              </Link>
           </div>
         ) : tournament.tournament_type !== "solo" && readyTeams.length === 0 ? (
           <div className="space-y-3">
@@ -296,11 +321,9 @@ export function JoinTournamentPanel({
               You need a team where you are captain with exactly{" "}
               <strong>{requiredRosterSize}</strong> players (all having a PUBG UID set).
             </p>
-            <Link href="/dashboard/teams" className="block">
-              <Button variant="primary" className="w-full">
+            <Link href="/dashboard/teams" className={buttonVariants({ variant: "primary", className: "w-full" })}>
                 Manage Teams
-              </Button>
-            </Link>
+              </Link>
           </div>
         ) : (
           <div className="space-y-3">
@@ -337,10 +360,19 @@ export function JoinTournamentPanel({
               ) : currentLobbySlots.length === 0 ? (
                 <p className="text-xs text-arena-muted">No numbered lobby slots are configured for this tournament.</p>
               ) : (
-                <div className="grid max-h-44 grid-cols-5 gap-1.5 overflow-y-auto sm:grid-cols-7">
+                <div className="grid max-h-52 grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))] gap-1.5 overflow-y-auto p-1">
                   {currentLobbySlots.map((slot) => {
                     const selected = selectedSlot === slot.slot_number && slot.is_available;
-                    return <button key={slot.slot_number} type="button" disabled={!slot.is_available || loading} aria-pressed={selected} onClick={() => setSelectedSlot(slot.slot_number)} className={`min-h-9 rounded border px-1 text-xs font-bold disabled:cursor-not-allowed ${selected ? "border-yellow-300 bg-yellow-300 text-slate-950" : slot.is_available ? "border-emerald-500/60 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20" : "border-slate-700 bg-slate-800 text-slate-400"}`}>#{slot.slot_number}</button>;
+                    return (
+                      <button key={slot.slot_number} type="button" disabled={!slot.is_available || loading}
+                        aria-pressed={selected} onClick={() => setSelectedSlot(slot.slot_number)}
+                        className={`min-h-11 rounded border px-1 text-xs font-bold disabled:cursor-not-allowed ${selected
+                          ? "border-brand bg-brand text-arena-bg"
+                          : slot.is_available ? "border-brand/50 bg-brand/5 text-brand hover:bg-brand/15"
+                          : "border-arena-border bg-arena-elevated text-arena-muted line-through"}`}>
+                        #{slot.slot_number}
+                      </button>
+                    );
                   })}
                 </div>
               )}

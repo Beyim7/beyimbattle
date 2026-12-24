@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = {
   title: "About Us",
@@ -39,16 +39,12 @@ export default function AboutPage() {
       </div>
 
       <div className="mt-10 flex flex-wrap gap-3">
-        <Link href="/tournaments">
-          <Button variant="primary" size="lg">
+        <Link href="/tournaments" className={buttonVariants({ variant: "primary", size: "lg" })}>
             Explore Tournaments
-          </Button>
-        </Link>
-        <Link href="/contact">
-          <Button variant="secondary" size="lg">
+          </Link>
+        <Link href="/contact" className={buttonVariants({ variant: "secondary", size: "lg" })}>
             Contact Operations
-          </Button>
-        </Link>
+          </Link>
       </div>
     </main>
   );

@@ -258,7 +258,7 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
       {children}
       {isOpen && !isInstalled && (
         <div
-          className="fixed inset-0 z-[70] hidden items-end justify-center bg-black/75 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:p-5 max-md:flex"
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/75 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:p-5"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closePrompt(true);
           }}
@@ -266,7 +266,7 @@ export function InstallAppProvider({ children }: { children: ReactNode }) {
           <section
             aria-labelledby="install-app-title"
             aria-modal="true"
-            className="w-full max-w-md rounded-2xl border border-brand/30 bg-[#0B120D] p-5 shadow-2xl shadow-black/50 sm:p-6"
+            className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-brand/30 bg-[#0B120D] p-5 shadow-2xl shadow-black/50 sm:p-6"
             role="dialog"
           >
             <div className="mb-5 flex items-start justify-between gap-4">

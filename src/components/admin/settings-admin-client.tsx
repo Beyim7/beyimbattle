@@ -1,5 +1,6 @@
 "use client";
 
+import { paymentLimits } from "@/lib/validations";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -36,9 +37,9 @@ export function SettingsAdminClient({
   const [jcTitle, setJcTitle] = useState(paymentSettings.jazzcash_title ?? "");
   const [jcAcc, setJcAcc] = useState(paymentSettings.jazzcash_account ?? "");
   const [minDep, setMinDep] = useState(String(paymentSettings.min_deposit ?? 100));
-  const [maxDep, setMaxDep] = useState(String(paymentSettings.max_deposit ?? 1000000));
+  const [maxDep, setMaxDep] = useState(String(paymentSettings.max_deposit ?? 100000));
   const [minWd, setMinWd] = useState(String(paymentSettings.min_withdrawal ?? 100));
-  const [maxWd, setMaxWd] = useState(String(paymentSettings.max_withdrawal ?? 1000000));
+  const [maxWd, setMaxWd] = useState(String(paymentSettings.max_withdrawal ?? 100000));
   const [depEnabled, setDepEnabled] = useState(Boolean(paymentSettings.deposits_enabled));
   const [wdEnabled, setWdEnabled] = useState(Boolean(paymentSettings.withdrawals_enabled));
 
@@ -59,6 +60,14 @@ export function SettingsAdminClient({
     e.preventDefault();
     setError("");
     setMessage("");
+    const limits = paymentLimits.safeParse({
+      min_deposit: minDep, max_deposit: maxDep,
+      min_withdrawal: minWd, max_withdrawal: maxWd,
+    });
+    if (!limits.success) {
+      setError(limits.error.issues[0].message);
+      return;
+    }
     setLoading(true);
     try {
       const { error: rpcErr } = await supabase.rpc("admin_update_payment_settings", {
@@ -67,16 +76,14 @@ export function SettingsAdminClient({
           easypaisa_account: epAcc.trim(),
           jazzcash_title: jcTitle.trim(),
           jazzcash_account: jcAcc.trim(),
-          min_deposit: Math.trunc(Number(minDep) || 100),
-          max_deposit: Math.trunc(Number(maxDep) || 1000000),
-          min_withdrawal: Math.trunc(Number(minWd) || 100),
-          max_withdrawal: Math.trunc(Number(maxWd) || 1000000),
+          ...limits.data,
           deposits_enabled: depEnabled,
           withdrawals_enabled: wdEnabled,
         },
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        console.error("Admin settings request failed", rpcErr.code);
+        setError("Request failed. Check the latest records before retrying.");
         return;
       }
       setMessage("Payment settings saved.");
@@ -106,7 +113,8 @@ export function SettingsAdminClient({
         },
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        console.error("Admin settings request failed", rpcErr.code);
+        setError("Request failed. Check the latest records before retrying.");
         return;
       }
       setMessage("Website settings updated.");
@@ -178,19 +186,19 @@ export function SettingsAdminClient({
         <div className="grid gap-4 sm:grid-cols-4">
           <div>
             <Label htmlFor="min-dep">Min Deposit (PKR)</Label>
-            <Input id="min-dep" type="number" min={1} value={minDep} onChange={(e) => setMinDep(e.target.value)} />
+            <Input id="min-dep" type="number" required min={100} max={100000} value={minDep} onChange={(e) => setMinDep(e.target.value)} />
           </div>
           <div>
             <Label htmlFor="max-dep">Max Deposit (PKR)</Label>
-            <Input id="max-dep" type="number" min={1} value={maxDep} onChange={(e) => setMaxDep(e.target.value)} />
+            <Input id="max-dep" type="number" required min={100} max={100000} value={maxDep} onChange={(e) => setMaxDep(e.target.value)} />
           </div>
           <div>
             <Label htmlFor="min-wd">Min Withdrawal (PKR)</Label>
-            <Input id="min-wd" type="number" min={1} value={minWd} onChange={(e) => setMinWd(e.target.value)} />
+            <Input id="min-wd" type="number" required min={100} max={100000} value={minWd} onChange={(e) => setMinWd(e.target.value)} />
           </div>
           <div>
             <Label htmlFor="max-wd">Max Withdrawal (PKR)</Label>
-            <Input id="max-wd" type="number" min={1} value={maxWd} onChange={(e) => setMaxWd(e.target.value)} />
+            <Input id="max-wd" type="number" required min={100} max={100000} value={maxWd} onChange={(e) => setMaxWd(e.target.value)} />
           </div>
         </div>
 
@@ -250,7 +258,7 @@ export function SettingsAdminClient({
             value={announcement}
             onChange={(e) => setAnnouncement(e.target.value)}
             disabled={!isSuperAdmin}
-            placeholder="Season 1 Qualifiers open this Friday at 8:00 PM PKT!"
+            placeholder="Season 1 Qualifiers open this Friday!"
           />
         </div>
 

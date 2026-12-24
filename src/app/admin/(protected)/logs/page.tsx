@@ -1,5 +1,6 @@
+import { LocalTime } from "@/components/ui/local-time";
+import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
-import { formatDatePkt } from "@/lib/utils";
 import { MfaManageClient } from "@/components/admin/mfa-manage-client";
 
 export const metadata = {
@@ -11,11 +12,14 @@ export const dynamic = "force-dynamic";
 export default async function AdminLogsPage() {
   const supabase = await createClient();
 
-  const { data: logs } = await supabase
+  const { data: logs, error: logsError } = await supabase
     .from("audit_logs")
     .select("*")
     .order("created_at", { ascending: false })
     .limit(100);
+  if (failed("logs read", logsError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   return (
     <div className="space-y-8">
@@ -48,7 +52,7 @@ export default async function AdminLogsPage() {
             {(logs ?? []).map((log) => (
               <tr key={log.id}>
                 <td className="px-3 py-2 font-mono text-arena-muted">
-                  {formatDatePkt(log.created_at)}
+                  <LocalTime value={log.created_at} />
                 </td>
                 <td className="px-3 py-2 font-mono font-bold text-brand">
                   {log.action}
@@ -69,7 +73,7 @@ export default async function AdminLogsPage() {
             <li key={`mobile-${log.id}`} className="rounded border border-arena-border bg-arena-bg p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="font-mono text-sm font-semibold text-brand">{log.action}</p>
-                <time className="text-xs text-arena-muted">{formatDatePkt(log.created_at)}</time>
+                <time className="text-xs text-arena-muted"><LocalTime value={log.created_at} /></time>
               </div>
               <p className="mt-2 text-sm text-arena-muted">Target · {log.target_type}</p>
               <details className="mt-3 border-t border-arena-border pt-3">

@@ -1,3 +1,4 @@
+import { authDestination } from "@/lib/auth-destination";
 import { redirect } from "next/navigation";
 import { getViewerContext } from "@/lib/auth";
 import { MfaGateClient } from "@/components/admin/mfa-gate-client";
@@ -6,7 +7,7 @@ export const metadata = {
   title: "Admin MFA Verification | BEYIM BATTLE ZONE",
 };
 
-export default async function AdminMfaPage() {
+export default async function AdminMfaPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const viewer = await getViewerContext();
   if (!viewer.user) {
     redirect("/login?next=/admin");
@@ -15,7 +16,8 @@ export default async function AdminMfaPage() {
     redirect("/dashboard?error=unauthorized");
   }
   if (viewer.aal.currentLevel === "aal2") {
-    redirect("/admin");
+    const next = authDestination((await searchParams).next, "/admin");
+    redirect(next.split(/[?#]/)[0].replace(/\/$/, "") === "/admin/mfa" ? "/admin" : next);
   }
 
   return (

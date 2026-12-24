@@ -8,7 +8,7 @@ export const Input = React.forwardRef<
   <input
     ref={ref}
     className={cn(
-      "w-full min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text placeholder:text-arena-muted/60 transition-colors focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+      "w-full min-h-10 rounded border border-arena-borderStrong bg-arena-bg px-3 py-2 text-sm text-arena-text placeholder:text-arena-muted transition-colors focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
       className
     )}
     {...props}
@@ -23,7 +23,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      "w-full rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text placeholder:text-arena-muted/60 transition-colors focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+      "w-full rounded border border-arena-borderStrong bg-arena-bg px-3 py-2 text-sm text-arena-text placeholder:text-arena-muted transition-colors focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
       className
     )}
     {...props}
@@ -38,7 +38,7 @@ export const Select = React.forwardRef<
   <select
     ref={ref}
     className={cn(
-      "w-full min-h-10 rounded border border-arena-border bg-arena-bg px-3 py-2 text-sm text-arena-text transition-colors focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+      "w-full min-h-10 rounded border border-arena-borderStrong bg-arena-bg px-3 py-2 text-sm text-arena-text transition-colors focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
       className
     )}
     {...props}

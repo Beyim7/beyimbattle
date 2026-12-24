@@ -1,10 +1,12 @@
 "use client";
+import { LocalTime } from "@/components/ui/local-time";
+import { requestError } from "@/lib/query-status";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { formatDatePkt, formatPkr } from "@/lib/utils";
+import { formatPkr } from "@/lib/utils";
 import { Badge, statusToTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
@@ -61,7 +63,7 @@ export function FinanceAdminClient({
         p_note: notes[id] || undefined,
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setMessage(approve ? "Deposit approved and credited." : "Deposit rejected.");
@@ -89,7 +91,7 @@ export function FinanceAdminClient({
           action === "complete" ? payoutRefs[id] || undefined : undefined,
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setMessage(`Withdrawal action (${action}) completed.`);
@@ -114,7 +116,7 @@ export function FinanceAdminClient({
         p_reason: adjReason.trim(),
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setAdjAmount("");
@@ -168,10 +170,11 @@ export function FinanceAdminClient({
                       <strong className="text-arena-text">{d.transaction_reference}</strong>
                     </p>
                     <p className="font-mono text-arena-muted">
-                      Submitted: {formatDatePkt(d.created_at)}
+                      Submitted: <LocalTime value={d.created_at} />
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
+                    {!d.receiptSignedUrl && <span role="alert">Receipt unavailable. Refresh to retry.</span>}
                     {d.receiptSignedUrl && (
                       <a
                         href={d.receiptSignedUrl}
@@ -199,7 +202,7 @@ export function FinanceAdminClient({
                     <Button
                       size="sm"
                       variant="primary"
-                      disabled={loading} loading={loading}
+                      disabled={loading || !d.receiptSignedUrl} loading={loading}
                       onClick={() => reviewDeposit(d.id, true)}
                     >
                       Approve &amp; Credit
@@ -251,7 +254,7 @@ export function FinanceAdminClient({
                       </p>
                     )}
                     <p className="font-mono text-arena-muted">
-                      Requested: {formatDatePkt(w.created_at)}
+                      Requested: <LocalTime value={w.created_at} />
                     </p>
                   </div>
                   <Badge tone={statusToTone(w.status)}>{w.status}</Badge>
@@ -397,7 +400,7 @@ export function FinanceAdminClient({
             {transactions.map((t) => (
               <tr key={t.id}>
                 <td className="px-3 py-2 font-mono text-arena-muted">
-                  {formatDatePkt(t.created_at)}
+                  <LocalTime value={t.created_at} />
                 </td>
                 <td className="px-3 py-2 font-mono">@{t.username}</td>
                 <td className="px-3 py-2 font-bold uppercase">
@@ -426,7 +429,7 @@ export function FinanceAdminClient({
                   <p className="font-medium text-arena-text">@{t.username}</p>
                   <p className="mt-0.5 text-xs text-arena-muted">{t.transaction_type.replaceAll("_", " ")}</p>
                   <p className="mt-2 break-words text-sm text-arena-muted">{t.description}</p>
-                  <p className="mt-2 text-xs text-arena-muted">{formatDatePkt(t.created_at)}</p>
+                  <p className="mt-2 text-xs text-arena-muted"><LocalTime value={t.created_at} /></p>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-mono font-semibold text-brand">{formatPkr(t.amount)}</p>

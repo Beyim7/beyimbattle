@@ -1,15 +1,16 @@
 "use client";
+import { defaultInstant } from "@/lib/timezone";
+import { LocalTime } from "@/components/ui/local-time";
+import { TournamentRooms } from "./room-management";
+import { parseTournamentAmounts } from "@/lib/validations";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
-  formatDatePkt,
   formatPkr,
   isValidTournamentEventOrder,
-  isoToPktInputValue,
-  pktInputToIso,
   getTournamentStatusLabel,
   MATCH_PERSPECTIVES,
   PUBG_MAPS,
@@ -24,9 +25,6 @@ import type { Tables } from "@/types/database";
 import { TournamentSlotAdminPanel } from "@/components/admin/tournament-slot-admin-panel";
 import { ManualTournamentCoins, type ManualCoinCreditHistory, type ManualCoinPlayer, type ManualCoinRegistration } from "@/components/admin/manual-tournament-coins";
 
-function toPktInputValue(iso?: string, offsetHours = 0) {
-  return isoToPktInputValue(iso ? iso : new Date(Date.now() + offsetHours * 3600_000));
-}
 
 export function TournamentsAdminClient({
   tournaments,
@@ -38,7 +36,7 @@ export function TournamentsAdminClient({
   walletBalancesByUser,
 }: {
   tournaments: Tables<"tournaments">[];
-  confirmedByTournament: Record<string, { userId: string; label: string }[]>;
+  confirmedByTournament: Record<string, { userId: string; label: string; uid: string; username: string; name: string }[]>;
   slotRegistrationsByTournament: Record<string, { registrationId: string; label: string; registrationStatus: string; slotNumber: number | null }[]>;
   registrationsByTournament: Record<string, ManualCoinRegistration[]>;
   playersByTournament: Record<string, ManualCoinPlayer[]>;
@@ -47,6 +45,23 @@ export function TournamentsAdminClient({
 }) {
   const supabase = createClient();
   const router = useRouter();
+
+  const [editor, setEditor] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [panel, setPanel] = useState("");
+  function canLeave() {
+    return !loading && (!dirty || window.confirm("Discard unsaved tournament changes?"));
+  }
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    const link = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest("a[href]") && !window.confirm("Discard unsaved tournament changes?")) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    document.addEventListener("click", link, true);
+    return () => { window.removeEventListener("beforeunload", warn); document.removeEventListener("click", link, true); };
+  }, [dirty]);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -63,9 +78,9 @@ export function TournamentsAdminClient({
   const [regStatus, setRegStatus] = useState("open");
   const [manualReview, setManualReview] = useState(false);
   const [isFeatured, setIsFeatured] = useState(true);
-  const [regOpensAt, setRegOpensAt] = useState(toPktInputValue(undefined, 0));
-  const [regClosesAt, setRegClosesAt] = useState(toPktInputValue(undefined, 24));
-  const [startsAt, setStartsAt] = useState(toPktInputValue(undefined, 26));
+  const [regOpensAt, setRegOpensAt] = useState(defaultInstant(0));
+  const [regClosesAt, setRegClosesAt] = useState(defaultInstant(1440));
+  const [startsAt, setStartsAt] = useState(defaultInstant(1560));
   const [rules, setRules] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
   const [bannerFile, setBannerFile] = useState<File | null>(null);
@@ -82,7 +97,23 @@ export function TournamentsAdminClient({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
+  const paying = useRef(false);
+  const [fileKey, resetFile] = useState(0);
+  function openPrize(id: string | null) {
+    if (paying.current) return;
+    setPayoutTournamentId(id);
+    setPayoutUserId("");
+    setPayoutAmount("");
+    setPayoutRank("1st Place");
+    setError("");
+    setMessage("");
+  }
+
   function loadForEdit(t: Tables<"tournaments">) {
+    if (!canLeave()) return;
+    resetForm();
+    openPrize(null);
+    setEditor(true);
     setEditingId(t.id);
     setTitle(t.title);
     setSlug(t.slug);
@@ -98,9 +129,9 @@ export function TournamentsAdminClient({
     setRegStatus(t.registration_status);
     setManualReview(t.manual_review);
     setIsFeatured(t.is_featured);
-    setRegOpensAt(toPktInputValue(t.registration_opens_at));
-    setRegClosesAt(toPktInputValue(t.registration_closes_at));
-    setStartsAt(toPktInputValue(t.tournament_starts_at));
+    setRegOpensAt(t.registration_opens_at);
+    setRegClosesAt(t.registration_closes_at);
+    setStartsAt(t.tournament_starts_at);
     setRules(t.rules);
     setBannerUrl(t.banner_url ?? "");
     const pd = Array.isArray(t.prize_distribution)
@@ -111,20 +142,48 @@ export function TournamentsAdminClient({
   }
 
   function resetForm() {
+    setDirty(false);
+    setEditor(false);
+    resetFile(k => k + 1);
     setEditingId(null);
     setTitle("");
     setSlug("");
     setDescription("");
+    setTournamentType("squad");
+    setEntryFee("0");
+    setPrizePool("10000");
+    setTotalSlots("64");
+    setMapName("Erangel");
+    setMatchType("TPP");
+    setSeason("Season 1");
+    setStatus("registration_open");
+    setRegStatus("open");
+    setManualReview(false);
+    setIsFeatured(true);
+    setRegOpensAt(defaultInstant(0));
+    setRegClosesAt(defaultInstant(1440));
+    setStartsAt(defaultInstant(1560));
+    setRules("");
     setBannerUrl("");
     setBannerFile(null);
+    setBannerUploadStatus("idle");
+    setPrizeText("1st Place:5000\n2nd Place:3000\n3rd Place:2000");
   }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setMessage("");
+    if (loading) return;
+    if (title.trim().length < 3 || !description.trim()) return setError("Enter a title of at least three characters and a description.");
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug.trim().toLowerCase())) return setError("Use lowercase letters, numbers and single hyphens for the URL.");
+    const amounts = parseTournamentAmounts(entryFee, prizePool, totalSlots, prizeText);
+    if (!amounts) {
+      setError("Enter whole nonnegative fees and prizes, positive slots, and one rank:amount per prize line.");
+      return;
+    }
     if (!isValidTournamentEventOrder(regOpensAt, regClosesAt, startsAt)) {
-      setError("Enter valid PKT dates and times in this order: registration opens, registration closes, then tournament starts. Registration may close at the start time.");
+      setError("Enter valid local dates and times in this order: registration opens, registration closes, then tournament starts. Registration may close at the start time.");
       return;
     }
     setLoading(true);
@@ -143,33 +202,22 @@ export function TournamentsAdminClient({
           return;
         }
         uploadedBanner = upJson.path;
+        setBannerUrl(uploadedBanner);
+        setBannerFile(null);
+        resetFile(k => k + 1);
         setBannerUploadStatus("uploaded");
       }
-
-      const prizeDist = prizeText
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((line) => {
-          const [rank, amt] = line.split(":");
-          return {
-            rank: (rank ?? "Winner").trim(),
-            amount: Math.max(0, Math.trunc(Number(amt ?? 0) || 0)),
-          };
-        });
 
       const computedSlug = (slug.trim() || slugify(title)).toLowerCase();
 
       const { error: rpcErr } = await supabase.rpc("admin_save_tournament", {
-        p_id: editingId as unknown as string,
+        p_id: editingId,
         p_data: {
           title: title.trim(),
           slug: computedSlug,
           description: description.trim(),
           tournament_type: tournamentType,
-          entry_fee: Math.trunc(Number(entryFee) || 0),
-          prize_pool: Math.trunc(Number(prizePool) || 0),
-          total_slots: Math.trunc(Number(totalSlots) || 64),
+          ...amounts,
           map_name: mapName,
           match_type: matchType,
           season: season.trim() || "Season 1",
@@ -177,24 +225,28 @@ export function TournamentsAdminClient({
           registration_status: regStatus,
           manual_review: manualReview,
           is_featured: isFeatured,
-          registration_opens_at: pktInputToIso(regOpensAt),
-          registration_closes_at: pktInputToIso(regClosesAt),
-          tournament_starts_at: pktInputToIso(startsAt),
+          registration_opens_at: regOpensAt,
+          registration_closes_at: regClosesAt,
+          tournament_starts_at: startsAt,
           banner_url: uploadedBanner,
           rules: rules.trim(),
-          prize_distribution: prizeDist,
+          scoring_rules: tournaments.find(t => t.id === editingId)?.scoring_rules,
         },
       });
 
       if (rpcErr) {
-        setError(rpcErr.message);
+        console.error("Admin tournaments request failed", rpcErr.code);
+        setError(rpcErr.code === "23505" ? "This URL is already taken. Choose another slug." :
+          rpcErr.code === "23514" ? "Check capacity, prizes already paid and registration dates." :
+          rpcErr.code === "42501" ? "Administrator verification required. Check your MFA session." :
+          "Could not save. Check the current tournament before retrying.");
         return;
       }
 
       setMessage(editingId ? "Tournament updated." : "Tournament created.");
       if (bannerFile) setBannerUploadStatus("complete");
       resetForm();
-      router.refresh();
+      window.scrollTo({top:0}); router.refresh();
     } catch {
       setBannerUploadStatus((status) => status === "uploading" ? "failed" : status);
       setError("The request could not be completed. Check your connection and retry.");
@@ -204,7 +256,7 @@ export function TournamentsAdminClient({
   }
 
   async function handleCancelTournament(id: string) {
-    if (!confirm("Cancel this tournament and automatically refund all paid registrations?")) {
+    if (loading || !confirm("Cancel " + tournaments.find(t => t.id === id)?.title + " and automatically refund all paid registrations?")) {
       return;
     }
     setError("");
@@ -215,9 +267,11 @@ export function TournamentsAdminClient({
         p_id: id,
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        console.error("Admin tournaments request failed", rpcErr.code);
+        setError("Request failed. Check the latest records before retrying.");
         return;
       }
+      if (editingId === id) resetForm();
       setMessage("Tournament cancelled and paid entries refunded.");
       router.refresh();
     } catch {
@@ -229,7 +283,16 @@ export function TournamentsAdminClient({
 
   async function handleDistributePrize(e: React.FormEvent) {
     e.preventDefault();
-    if (!payoutTournamentId || !payoutUserId) return;
+    if (paying.current || !payoutTournamentId) return;
+    const event = tournaments.find(t => t.id === payoutTournamentId);
+    const winner = confirmedByTournament[payoutTournamentId]?.find(p => p.userId === payoutUserId);
+    const amount = Number(payoutAmount);
+    if (!event || !winner || !Number.isSafeInteger(amount) || amount <= 0 || amount > event.prize_pool || !payoutRank.trim()) {
+      setError("Choose a confirmed player, enter a rank and a positive whole amount within the prize pool.");
+      return;
+    }
+    if (!window.confirm([event.title, winner.label, payoutRank.trim(), formatPkr(amount)].join(" / "))) return;
+    paying.current = true;
     setError("");
     setMessage("");
     setLoading(true);
@@ -245,21 +308,25 @@ export function TournamentsAdminClient({
         ],
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        console.error("Admin tournaments request failed", rpcErr.code);
+        setError("Request failed. Check the latest records before retrying.");
         return;
       }
       setMessage("Prize credited to winner's wallet and notification sent.");
       setPayoutAmount("");
+      setPayoutTournamentId(null);
       router.refresh();
     } catch {
       setError("The request could not be completed. Check your connection and retry.");
     } finally {
+      paying.current = false;
       setLoading(false);
     }
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
+      {!editor && <Button onClick={() => { resetForm(); openPrize(null); setEditor(true); }}>+ Create Tournament</Button>}
       {error && (
         <div role="alert" className="rounded border border-arena-borderStrong bg-arena-elevated px-4 py-3 text-xs text-arena-text">
           {error}
@@ -272,23 +339,26 @@ export function TournamentsAdminClient({
       )}
 
       {/* Create / Edit Form */}
-      <form onSubmit={handleSave} className="arena-panel space-y-4 rounded p-6">
+      {editor && <form onChangeCapture={() => setDirty(true)} onSubmit={handleSave} className="arena-panel space-y-5 rounded p-4 sm:p-6">
+        <fieldset disabled={loading} className="min-w-0 space-y-5">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-2xl font-bold uppercase">
-            {editingId ? "Edit Tournament" : "Create Tournament"}
+            {editingId ? "Edit: " + tournaments.find(t => t.id === editingId)?.title : "Create Tournament"}
           </h2>
-          {editingId && (
-            <Button type="button" variant="ghost" size="sm" onClick={resetForm}>
-              Cancel Edit
+          {(
+            <Button variant="ghost" size="sm" onClick={() => { if(canLeave()){resetForm();setError("");} }}>
+              Cancel
             </Button>
           )}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <p className="text-sm text-arena-muted">* Required &middot; PUBG Mobile &middot; Times use your device time zone</p>
+        <h3 className="border-t border-arena-border pt-4 font-bold text-brand">01 / Basic Information</h3>
+        <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <Label htmlFor="t-title">Title *</Label>
+            <Label htmlFor="t-title">Tournament title *</Label>
             <Input
-              id="t-title"
+              id="t-title" minLength={3} maxLength={120}
               required
               value={title}
               onChange={(e) => {
@@ -301,7 +371,7 @@ export function TournamentsAdminClient({
           <div>
             <Label htmlFor="t-slug">URL Slug *</Label>
             <Input
-              id="t-slug"
+              id="t-slug" maxLength={140}
               required
               value={slug}
               onChange={(e) => setSlug(e.target.value)}
@@ -313,7 +383,7 @@ export function TournamentsAdminClient({
         <div>
           <Label htmlFor="t-desc">Description *</Label>
           <Textarea
-            id="t-desc"
+            id="t-desc" maxLength={10000}
             rows={3}
             required
             value={description}
@@ -322,9 +392,9 @@ export function TournamentsAdminClient({
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <Label htmlFor="t-type">Format</Label>
+            <Label htmlFor="t-type">Format *</Label>
             <Select
               id="t-type"
               value={tournamentType}
@@ -338,7 +408,7 @@ export function TournamentsAdminClient({
             </Select>
           </div>
           <div>
-            <Label htmlFor="t-map">Map</Label>
+            <Label htmlFor="t-map">Map *</Label>
             <Select id="t-map" value={mapName} onChange={(e) => setMapName(e.target.value)}>
               {PUBG_MAPS.map((m) => (
                 <option key={m} value={m}>
@@ -348,7 +418,7 @@ export function TournamentsAdminClient({
             </Select>
           </div>
           <div>
-            <Label htmlFor="t-persp">Mode</Label>
+            <Label htmlFor="t-persp">Match type *</Label>
             <Select
               id="t-persp"
               value={matchType}
@@ -362,19 +432,22 @@ export function TournamentsAdminClient({
             </Select>
           </div>
           <div>
-            <Label htmlFor="t-fee">Entry (PKR)</Label>
+            <Label htmlFor="t-fee">Entry fee (PKR) *</Label>
             <Input
-              id="t-fee"
+              id="t-fee" required
               type="number"
               min={0}
               value={entryFee}
               onChange={(e) => setEntryFee(e.target.value)}
             />
           </div>
+        </div>
+        <h3 className="border-t border-arena-border pt-4 font-bold text-brand">02 / Prize &amp; Capacity</h3>
+        <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <Label htmlFor="t-prize">Prize Pool (PKR)</Label>
+            <Label htmlFor="t-prize">Prize pool (PKR) *</Label>
             <Input
-              id="t-prize"
+              id="t-prize" required
               type="number"
               min={0}
               value={prizePool}
@@ -382,9 +455,9 @@ export function TournamentsAdminClient({
             />
           </div>
           <div>
-            <Label htmlFor="t-slots">Total Player Slots</Label>
+            <Label htmlFor="t-slots">Total player slots *</Label>
             <Input
-              id="t-slots"
+              id="t-slots" required
               type="number"
               min={1}
               value={totalSlots}
@@ -393,16 +466,28 @@ export function TournamentsAdminClient({
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <LocalDateTimeInput id="t-ropen" label="Registration Opens (PKT)" value={regOpensAt} onChange={setRegOpensAt} />
-          <LocalDateTimeInput id="t-rclose" label="Registration Closes (PKT)" value={regClosesAt} onChange={setRegClosesAt} />
-          <LocalDateTimeInput id="t-start" label="Tournament Start Time (PKT)" value={startsAt} onChange={setStartsAt} />
+          <div>
+            <Label htmlFor="t-prizedist">Prize Distribution (one rank:amount per line)</Label>
+            <Textarea
+              id="t-prizedist" placeholder="Winner:5000"
+              rows={3}
+              value={prizeText}
+              onChange={(e) => setPrizeText(e.target.value)}
+            />
+          </div>
+        <h3 className="border-t border-arena-border pt-4 font-bold text-brand">03 / Registration &amp; Schedule</h3>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <LocalDateTimeInput id="t-ropen" label="Registration Opens *" value={regOpensAt} onChange={setRegOpensAt} />
+          <LocalDateTimeInput id="t-rclose" label="Registration Closes *" value={regClosesAt} onChange={setRegClosesAt} />
+          <LocalDateTimeInput id="t-start" label="Tournament Start Time *" value={startsAt} onChange={setStartsAt} />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-4">
+        <h3 className="border-t border-arena-border pt-4 font-bold text-brand">04 / Tournament Configuration</h3>
+        <div className="grid gap-4 md:grid-cols-2">
           <div>
-            <Label htmlFor="t-status">Status</Label>
-            <Select id="t-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <Label htmlFor="t-status">Status *</Label>
+            <Select id="t-status" value={status} onChange={(e) => { setStatus(e.target.value); setRegStatus(e.target.value === "registration_open" ? "open" : "closed"); }}>
+              {status === "cancelled" && <option value="cancelled">Cancelled</option>}
               <option value="draft">Draft</option>
               <option value="published">Upcoming</option>
               <option value="registration_open">Registration Open</option>
@@ -412,8 +497,8 @@ export function TournamentsAdminClient({
             </Select>
           </div>
           <div>
-            <Label htmlFor="t-regst">Reg Switch</Label>
-            <Select id="t-regst" value={regStatus} onChange={(e) => setRegStatus(e.target.value)}>
+            <Label htmlFor="t-regst">Registration access *</Label>
+            <Select id="t-regst" disabled={status !== "registration_open"} value={regStatus} onChange={(e) => setRegStatus(e.target.value)}>
               <option value="open">Open</option>
               <option value="closed">Closed</option>
             </Select>
@@ -428,10 +513,11 @@ export function TournamentsAdminClient({
           </div>
           <div>
             <Label htmlFor="t-banner">Banner Image (Optional)</Label>
+            {bannerUrl && !bannerFile && <p className="text-xs text-brand">Saved banner retained unless replaced.</p>}
             {bannerUploadStatus !== "idle" && <p role={bannerUploadStatus === "failed" ? "alert" : "status"} className="mb-1 text-xs text-arena-muted">{bannerUploadStatus === "uploading" ? "Uploading tournament banner…" : bannerUploadStatus === "uploaded" ? "Banner uploaded; saving tournament…" : bannerUploadStatus === "failed" ? "Banner upload failed. The selected file is retained; retry when ready." : "Tournament and banner saved."}</p>}
             <Input
               id="t-banner"
-              type="file"
+              key={fileKey} type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={(e) => { setBannerFile(e.target.files?.[0] ?? null); setBannerUploadStatus("idle"); }}
             />
@@ -440,22 +526,14 @@ export function TournamentsAdminClient({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <Label htmlFor="t-rules">Tournament Rules</Label>
+            <Label htmlFor="t-rules">Tournament rules and prize description</Label>
+            <p className="text-xs text-arena-muted">Include any payout conditions in the public rules.</p>
             <Textarea
-              id="t-rules"
+              id="t-rules" maxLength={12000}
               rows={3}
               value={rules}
               onChange={(e) => setRules(e.target.value)}
               placeholder="No emulators. Screen recording mandatory for top 3..."
-            />
-          </div>
-          <div>
-            <Label htmlFor="t-prizedist">Prize Distribution (Rank:PKR per line)</Label>
-            <Textarea
-              id="t-prizedist"
-              rows={3}
-              value={prizeText}
-              onChange={(e) => setPrizeText(e.target.value)}
             />
           </div>
         </div>
@@ -479,44 +557,49 @@ export function TournamentsAdminClient({
           </label>
         </div>
 
+        </fieldset>
+        {error && <p className="text-sm text-red-300">{error}</p>}
+        <div className="flex flex-wrap gap-3">
         <Button type="submit" variant="primary" size="lg" disabled={loading} loading={loading}>
-          {loading ? "Saving..." : editingId ? "Update Tournament" : "Save Tournament"}
+          {loading ? "Saving..." : editingId ? "Save Changes" : "Create Tournament"}
         </Button>
-      </form>
+        <Button variant="secondary" onClick={() => { if(canLeave()){resetForm();setError("");} }}>Cancel</Button>
+        </div>
+      </form>}
 
       {/* Prize Distribution Form (when opened) */}
       {payoutTournamentId && (
-        <form onSubmit={handleDistributePrize} className="arena-panel space-y-4 rounded border-brand/50 p-6">
+        <form id="prize-form" onSubmit={handleDistributePrize} className="arena-panel space-y-4 rounded border-brand/50 p-6">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-xl font-bold uppercase text-brand">
-              Distribute Prize Payout
+              Prize payout / {tournaments.find(t=>t.id===payoutTournamentId)?.title}
             </h2>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setPayoutTournamentId(null)}
+              onClick={() => openPrize(null)}
             >
               Close
             </Button>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div>
-              <Label htmlFor="pw-user">Confirmed Winner / Captain</Label>
-              <Select
-                id="pw-user"
-                required
-                value={payoutUserId}
-                onChange={(e) => setPayoutUserId(e.target.value)}
-              >
-                <option value="">Select participant...</option>
-                {(confirmedByTournament[payoutTournamentId] ?? []).map((p) => (
-                  <option key={p.userId} value={p.userId}>
-                    {p.label}
-                  </option>
-                ))}
-              </Select>
+          <fieldset disabled={loading} className="min-w-0">
+            <legend className="mb-2 font-semibold">Confirmed player or team captain</legend>
+            <div className="max-h-64 space-y-2 overflow-y-auto">
+              {(confirmedByTournament[payoutTournamentId] ?? []).map((p) => (
+                <label key={p.userId} className="flex cursor-pointer items-center gap-3 rounded border border-arena-border p-3 has-[:checked]:border-brand has-[:checked]:bg-brand/10">
+                  <input type="radio" required name="winner" className="accent-brand" value={p.userId}
+                    checked={payoutUserId === p.userId} onChange={() => setPayoutUserId(p.userId)} />
+                  <span className="min-w-0 break-words">
+                    <strong>{p.name}</strong> {p.username && <span className="text-brand">@{p.username}</span>}
+                    <span className="block text-sm text-arena-muted">UID {p.uid} | {p.label}</span>
+                  </span>
+                </label>
+              ))}
+              {!confirmedByTournament[payoutTournamentId]?.length && <p>No confirmed participants yet.</p>}
             </div>
+          </fieldset>
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="pw-rank">Rank Label</Label>
               <Input
@@ -538,7 +621,7 @@ export function TournamentsAdminClient({
               />
             </div>
           </div>
-          <Button type="submit" variant="primary" disabled={loading} loading={loading}>
+          <Button type="submit" variant="primary" disabled={loading || !payoutUserId} loading={loading}>
             Credit Prize to Wallet
           </Button>
         </form>
@@ -549,10 +632,11 @@ export function TournamentsAdminClient({
         <h2 className="font-display text-2xl font-bold uppercase">
           All Tournaments ({tournaments.length})
         </h2>
+        {!tournaments.length && <p>No tournaments yet. Create your first tournament above.</p>}
         {tournaments.map((t) => (
           <div
             key={t.id}
-            className="arena-panel flex flex-wrap items-center justify-between gap-4 rounded p-4"
+            className="arena-panel min-w-0 space-y-4 rounded p-4 [overflow-wrap:anywhere] sm:p-5"
           >
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -560,10 +644,10 @@ export function TournamentsAdminClient({
                   {getTournamentStatusLabel(t.status)}
                 </Badge>
                 <span className="font-mono text-xs text-brand">
-                  {t.tournament_type.toUpperCase()} · {t.map_name}
+                  {t.tournament_type.toUpperCase()} · {t.map_name} / {t.match_type}
                 </span>
                 <span className="font-mono text-xs text-arena-muted">
-                  {t.registered_slots}/{t.total_slots} slots
+                  {t.registered_slots}/{t.total_slots} player slots / {slotRegistrationsByTournament[t.id]?.length ?? 0} active registrations
                 </span>
               </div>
               <h3 className="mt-1 font-display text-xl font-bold uppercase">
@@ -575,28 +659,37 @@ export function TournamentsAdminClient({
                 Entry: {formatPkr(t.entry_fee)} · Prize: {formatPkr(t.prize_pool)}
               </p>
               <p className="mt-1 text-xs text-arena-muted">
-                Registration opens {formatDatePkt(t.registration_opens_at)} · closes{" "}
-                {formatDatePkt(t.registration_closes_at)}
+                Registration opens <LocalTime value={t.registration_opens_at} /> · closes{" "}
+                <LocalTime value={t.registration_closes_at} />
               </p>
               <p className="text-xs text-arena-muted">
-                Tournament starts {formatDatePkt(t.tournament_starts_at)}
+                Tournament starts <LocalTime value={t.tournament_starts_at} />
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => loadForEdit(t)}>
-                Edit
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  setPayoutTournamentId(t.id);
-                  setPayoutUserId(confirmedByTournament[t.id]?.[0]?.userId ?? "");
-                }}
-              >
-                Distribute Prize
-              </Button>
+            <div className="event-tools flex flex-wrap gap-2 border-t border-arena-border pt-4">
+              <Button size="sm" disabled={loading} onClick={() => loadForEdit(t)}>Edit Tournament</Button>
+              {(["rooms","registrations","prize"] as const).map(action => {
+                const key = action + t.id;
+                return <Button key={action} size="sm" disabled={loading} aria-expanded={panel === key}
+                  variant={panel === key ? "primary" : "secondary"}
+                  onClick={() => {
+                    setPanel(panel === key ? "" : key);
+                    openPrize(null);
+                  }}>
+                  {{rooms:"Manage Rooms", registrations:"Manage Registrations", prize:"Prize Distribution"}[action]}
+                </Button>;
+              })}
+              {t.status !== "cancelled" && <Button size="sm" variant="danger" disabled={loading || (dirty && editingId === t.id)}
+                onClick={() => handleCancelTournament(t.id)}>Cancel Tournament</Button>}
+            </div>
+            {panel === "rooms"+t.id && <TournamentRooms tournamentId={t.id} parentStatus={t.status} />}
+            {panel === "registrations"+t.id && <div className="space-y-3">
+              <Link className="inline-block text-sm font-bold text-brand underline" href={"/admin/registrations?tournament="+t.id}>Review registrations for {t.title} &rarr;</Link>
+            <TournamentSlotAdminPanel tournamentId={t.id} tournamentType={t.tournament_type} totalSlots={t.total_slots} registrations={slotRegistrationsByTournament[t.id] ?? []} />
+            </div>}
+            {panel === "prize"+t.id && <div className="space-y-3">
+              <Button size="sm" onClick={() => { openPrize(t.id); requestAnimationFrame(() => document.getElementById("prize-form")?.scrollIntoView({block:"center"})); }}>Distribute Prize</Button>
               <ManualTournamentCoins
                 tournamentId={t.id}
                 tournamentTitle={t.title}
@@ -605,18 +698,7 @@ export function TournamentsAdminClient({
                 credits={manualCreditsByTournament[t.id] ?? []}
                 walletBalances={walletBalancesByUser}
               />
-              {t.status !== "cancelled" && (
-                <Button
-                  size="sm"
-                  variant="danger"
-                  onClick={() => handleCancelTournament(t.id)}
-                  disabled={loading} loading={loading}
-                >
-                  Cancel &amp; Refund
-                </Button>
-              )}
-            </div>
-            <TournamentSlotAdminPanel tournamentId={t.id} tournamentType={t.tournament_type} totalSlots={t.total_slots} registrations={slotRegistrationsByTournament[t.id] ?? []} />
+            </div>}
           </div>
         ))}
       </section>

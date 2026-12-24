@@ -1,13 +1,13 @@
-# BEYIM BATTLE ZONE â€” Pakistan PUBG Mobile Esports Platform
+# BEYIM BATTLE ZONE - Pakistan PUBG Mobile Esports Platform
 
-> **PAKISTAN Â· PUBG MOBILE ESPORTS**  
+> **PAKISTAN · PUBG MOBILE ESPORTS**  
 > **DROP IN. RISE UP.**  
 > *Find your lobby. Bring your squad. Earn your place.*  
-> **SOLO Â· DUO Â· SQUAD Â· ISLAMABAD, PAKISTAN**
+> **SOLO · DUO · SQUAD · PAKISTAN**
 
 Complete full-stack PUBG Mobile tournament platform built with **Next.js App Router**, **TypeScript**, **Tailwind CSS**, **Prisma ORM**, and **Supabase** (PostgreSQL, Auth, TOTP MFA, Storage, Row Level Security, Database RPCs, and Realtime).
 
-**Infrastructure Policy:** Supabase only for cloud backend services. **No Vercel** dependencies or deployment configs. Runs locally on Windows with Node.js.
+The app runs on Next.js with Supabase. The production build only builds the app. Database changes require separate authorization.
 
 ---
 
@@ -48,11 +48,11 @@ copy .env.example .env.local
 Required keys in `.env.local`:
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://pldekzlyoqceifuuksyf.supabase.co
+NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_publishable_key
 SUPABASE_SECRET_KEY=your_secret_key
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
-DATABASE_URL=postgresql://postgres:your_db_password@db.pldekzlyoqceifuuksyf.supabase.co:5432/postgres
+DATABASE_URL=postgresql://postgres:your_db_password@db.your-project-ref.supabase.co:5432/postgres
 ```
 
 > Never commit `.env.local` or expose `SUPABASE_SECRET_KEY` in client-side code.
@@ -61,7 +61,7 @@ DATABASE_URL=postgresql://postgres:your_db_password@db.pldekzlyoqceifuuksyf.supa
 
 ## Database Setup & Migrations
 
-This application reuses Supabase project **BEYIM BATTLE ZONE V2** (`pldekzlyoqceifuuksyf`).
+This application reuses Supabase project **BEYIM BATTLE ZONE V2** (`your-project-ref`).
 
 Version-controlled SQL migrations are stored in `supabase/migrations/`:
 
@@ -73,7 +73,7 @@ Version-controlled SQL migrations are stored in `supabase/migrations/`:
 - `20261210124500_m5_revoke_anon_definer_exec.sql` â€” Hardens `EXECUTE` permissions on `SECURITY DEFINER` RPCs.
 - `20261210125000_m5_contact_rpc.sql` â€” Safe `submit_contact_message` RPC.
 
-If applying migrations to a fresh Supabase project, run them in chronological order via the Supabase SQL Editor or Supabase CLI (`supabase db push`).
+The migration history depends on an existing schema. Do not replay it on the active project. SQL files under deliverables are test inputs only.
 
 ### Provisioning the First Super Admin (Owner-Controlled)
 

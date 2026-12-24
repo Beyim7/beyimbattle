@@ -1,3 +1,4 @@
+import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
 import { formatPkr, getTournamentStatusLabel } from "@/lib/utils";
 import { Badge, statusToTone } from "@/components/ui/badge";
@@ -11,19 +12,28 @@ export const dynamic = "force-dynamic";
 export default async function AdminReportsPage() {
   const supabase = await createClient();
 
-  const [{ data: transactions }, { data: tournaments }] = await Promise.all([
-    supabase
-      .from("wallet_transactions")
-      .select("transaction_type, amount, status")
-      .eq("status", "completed"),
-    supabase
-      .from("tournaments")
-      .select("id, title, tournament_type, entry_fee, prize_pool, registered_slots, total_slots, status")
-      .order("tournament_starts_at", { ascending: false }),
-  ]);
+  const { data: tournaments, error: tournamentError } = await supabase
+    .from("tournaments")
+    .select("id, title, tournament_type, entry_fee, prize_pool, registered_slots, total_slots, status")
+    .order("tournament_starts_at", { ascending: false });
+  if (failed("report tournaments", tournamentError)) throw new Error("Report unavailable");
+
+  // A single PostgREST request can truncate the ledger at the server row cap.
+  const transactions: { transaction_type: string; amount: number }[] = [];
+  for (;;) {
+    const offset = transactions.length;
+    const { data, error, count } = await supabase.from("wallet_transactions")
+      .select("transaction_type, amount", { count: "exact" })
+      .eq("status", "completed").order("created_at").order("id").range(offset, offset + 999);
+    if (failed("report ledger", error) || !data || count === null || (!data.length && count > offset)) {
+      throw new Error("Ledger unavailable");
+    }
+    transactions.push(...data);
+    if (transactions.length >= count) break;
+  }
 
   const sumType = (type: string) =>
-    (transactions ?? [])
+    transactions
       .filter((t) => t.transaction_type === type)
       .reduce((s, t) => s + t.amount, 0);
 
@@ -32,7 +42,7 @@ export default async function AdminReportsPage() {
   const entriesTotal = sumType("tournament_entry");
   const refundsTotal = sumType("refund");
   const prizesTotal = sumType("prize");
-  const netRevenue = Math.max(0, entriesTotal - refundsTotal - prizesTotal);
+  const netRevenue = entriesTotal - refundsTotal - prizesTotal;
 
   return (
     <div className="space-y-8">

@@ -10,10 +10,10 @@ export default async function AdminProtectedLayout({
   const viewer = await requireAdminContext();
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
-        <aside className="space-y-4">
-          <div className="arena-panel rounded p-4">
+    <div className="admin-shell mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8">
+        <aside className="min-w-0 space-y-2 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:space-y-4 lg:overflow-y-auto">
+          <div className="admin-identity arena-panel rounded px-4 py-3 lg:py-4">
             <div className="flex items-center justify-between gap-2">
               <p className="font-mono text-[11px] uppercase tracking-widest text-brand">
                 Command Center

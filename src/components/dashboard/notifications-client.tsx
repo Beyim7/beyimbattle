@@ -1,13 +1,21 @@
 "use client";
+import { LocalTime } from "@/components/ui/local-time";
+import { RoomNotificationLink } from "@/components/dashboard/room-notification-link";
+import { requestError } from "@/lib/query-status";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { formatDatePkt } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Tables } from "@/types/database";
+import { notificationTime } from "@/lib/timezone";
+
+function NotificationBody({ item }: { item: Tables<"notifications"> }) {
+  const event = notificationTime(item);
+  return event ? <>{event.prefix}<LocalTime value={event.instant} />{event.suffix}</> : item.message;
+}
 
 export function NotificationsClient({
   userId,
@@ -19,6 +27,7 @@ export function NotificationsClient({
   const supabase = createClient();
   const router = useRouter();
   const [items, setItems] = useState(initialItems);
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [loading, setLoading] = useState(false);
   const [markingId, setMarkingId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -28,27 +37,15 @@ export function NotificationsClient({
   }, [initialItems]);
 
   useEffect(() => {
-    const channel = supabase
-      .channel(`notifications:${userId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "notifications",
-          filter: `user_id=eq.${userId}`,
-        },
-        (payload) => {
-          const newItem = payload.new as Tables<"notifications">;
-          setItems((prev) => [newItem, ...prev]);
-        }
-      )
-      .subscribe();
-
+    // Refresh the authenticated, paginated server query without publishing private alerts.
+    const refresh = () => { if (!document.hidden) router.refresh(); };
+    const timer = window.setInterval(refresh, 10000);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
-      supabase.removeChannel(channel);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
     };
-  }, [supabase, userId]);
+  }, [router]);
 
   async function markRead(id: string) {
     if (markingId || loading) return;
@@ -59,9 +56,9 @@ export function NotificationsClient({
         .from("notifications")
         .update({ is_read: true })
         .eq("id", id)
-        .eq("user_id", userId);
+        .eq("user_id", userId).select("id").single();
       if (updateError) {
-        setError(updateError.message);
+        setError(requestError(updateError));
         return;
       }
       setItems((prev) =>
@@ -80,16 +77,17 @@ export function NotificationsClient({
     setError("");
     setLoading(true);
     try {
-      const { error: updateError } = await supabase
+      const { data: updated, error: updateError } = await supabase
         .from("notifications")
         .update({ is_read: true })
         .eq("user_id", userId)
-        .eq("is_read", false);
+        .eq("is_read", false).select("id");
       if (updateError) {
-        setError(updateError.message);
+        setError(requestError(updateError));
         return;
       }
-      setItems((prev) => prev.map((item) => ({ ...item, is_read: true })));
+      const ids = new Set(updated.map((row) => row.id));
+      setItems((prev) => prev.map((item) => ids.has(item.id) ? { ...item, is_read: true } : item));
       router.refresh();
     } catch {
       setError("Could not update notifications. Check your connection and retry.");
@@ -99,13 +97,19 @@ export function NotificationsClient({
   }
 
   const unreadCount = items.filter((i) => !i.is_read).length;
+  const visible = unreadOnly ? items.filter(item => !item.is_read) : items;
 
   return (
     <div className="space-y-4">
+      <div className="mobile-switch md:hidden" role="group" aria-label="Filter notifications on this page">
+        <button type="button" aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>All</button>
+        <button type="button" aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>Unread ({unreadCount})</button>
+      </div>
+      {unreadOnly && <Button variant="secondary" className="hidden md:inline-flex" onClick={() => setUnreadOnly(false)}>Show all notifications</Button>}
       {error && <p role="alert" className="rounded border border-arena-borderStrong bg-arena-elevated px-3 py-2 text-xs text-arena-text">{error}</p>}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-xs text-arena-muted">
-          {unreadCount} unread notification{unreadCount === 1 ? "" : "s"}
+          {unreadCount} unread notification{unreadCount === 1 ? "" : "s"} on this page
         </span>
         {unreadCount > 0 && (
           <Button
@@ -119,28 +123,30 @@ export function NotificationsClient({
         )}
       </div>
 
-      {items.length === 0 ? (
+      {visible.length === 0 ? (
         <div className="arena-panel rounded p-10 text-center text-sm text-arena-muted">
-          No notifications yet.
+          {unreadOnly ? "No unread notifications on this page." : "No notifications yet."}
         </div>
       ) : (
         <div className="space-y-3">
-          {items.map((n) => (
+          {visible.map((n) => (
             <div
               key={n.id}
-              className="arena-panel flex flex-wrap items-start justify-between gap-3 rounded p-4"
+              data-unread={!n.is_read}
+              className="inbox-item arena-panel flex flex-wrap items-start justify-between gap-3 rounded p-4"
             >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
+              <div className="min-w-0 max-w-full space-y-1 [overflow-wrap:anywhere]">
+                <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-bold text-arena-text">{n.title}</h2>
                   {!n.is_read && <Badge tone="brand">New</Badge>}
                   <span className="font-mono text-[11px] uppercase text-arena-muted">
                     {n.notification_type}
                   </span>
                 </div>
-                <p className="text-sm text-arena-muted">{n.message}</p>
+                <p className="text-sm text-arena-muted"><NotificationBody item={n} /></p>
+                <RoomNotificationLink matchId={n.room_match_id} />
                 <p className="font-mono text-[11px] text-arena-muted/80">
-                  {formatDatePkt(n.created_at)}
+                  <LocalTime value={n.created_at} />
                 </p>
               </div>
               {!n.is_read && (
@@ -148,7 +154,7 @@ export function NotificationsClient({
                   variant="ghost"
                   size="sm"
                   onClick={() => markRead(n.id)}
-                  disabled={loading || markingId === n.id}
+                  disabled={loading || Boolean(markingId)}
                   loading={markingId === n.id}
                   loadingLabel="Marking..."
                 >

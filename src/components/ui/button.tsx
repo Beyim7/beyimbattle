@@ -3,8 +3,8 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { Spinner } from "@/components/ui/spinner";
 
-const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap font-bold tracking-wide transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:opacity-40 cursor-pointer",
+export const buttonVariants = cva(
+  "inline-flex items-center justify-center gap-2 whitespace-normal text-center font-bold tracking-wide transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:opacity-40 cursor-pointer",
   {
     variants: {
       variant: {
@@ -12,7 +12,7 @@ const buttonVariants = cva(
         secondary:
           "bg-arena-surface text-arena-text border border-arena-borderStrong hover:bg-arena-elevated hover:border-brand/60",
         ghost: "text-arena-muted hover:text-arena-text hover:bg-arena-elevated",
-        danger: "bg-arena-elevated text-arena-muted border border-arena-borderStrong hover:border-brand/50 hover:bg-brand/5 hover:text-brand",
+        danger: "bg-red-400/5 text-red-300 border border-red-400/40 hover:border-red-300 hover:bg-red-400/10 hover:text-red-200",
       },
       size: {
         sm: "min-h-9 px-3 py-1.5 text-xs rounded",

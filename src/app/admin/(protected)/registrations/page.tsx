@@ -1,3 +1,5 @@
+import { allRows } from "@/lib/pages";
+import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
 import { RegistrationsAdminClient } from "@/components/admin/registrations-admin-client";
 
@@ -7,23 +9,31 @@ export const metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminRegistrationsPage() {
+export default async function AdminRegistrationsPage({searchParams}: {searchParams: Promise<{tournament?:string}>}) {
+  const {tournament} = await searchParams;
   const supabase = await createClient();
 
-  const { data: regs } = await supabase
-    .from("tournament_registrations")
-    .select("*, tournaments(title, slug), teams(name)")
-    .order("registered_at", { ascending: false })
-    .limit(100);
+  const { data: regs, error: regsError } = await allRows((from,to) => {
+    const query = supabase.from("tournament_registrations")
+    .select("*, tournaments(title, slug), teams(name)", {count:"exact"})
+    return (tournament ? query.eq("tournament_id",tournament) : query).order("registered_at", { ascending: false })
+    .order("id").range(from,to);
+  });
+  if (failed("registrations read", regsError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   const userIds = Array.from(new Set((regs ?? []).map((r) => r.user_id)));
-  const { data: profiles } =
+  const { data: profiles, error: profilesError } =
     userIds.length > 0
       ? await supabase
           .from("profiles")
           .select("id, username, pubg_player_name, pubg_uid")
           .in("id", userIds)
-      : { data: [] };
+      : { data: [], error: null };
+  if (failed("registrations read", profilesError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
 

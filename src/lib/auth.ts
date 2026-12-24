@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { failed } from "./query-status";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/database";
@@ -23,7 +25,7 @@ export interface ViewerContext {
   };
 }
 
-export async function getViewerContext(): Promise<ViewerContext> {
+export const getViewerContext = cache(async function getViewerContext(): Promise<ViewerContext> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -42,7 +44,7 @@ export async function getViewerContext(): Promise<ViewerContext> {
     };
   }
 
-  const [{ data: profile }, { data: roleRows }, { data: aalData }, { data: factorData }] =
+  const [{ data: profile, error: profileError }, { data: roleRows, error: roleError }, { data: aalData, error: aalError }, { data: factorData, error: factorError }] =
     await Promise.all([
       supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
       supabase.from("user_roles").select("role").eq("user_id", user.id),
@@ -50,6 +52,7 @@ export async function getViewerContext(): Promise<ViewerContext> {
       supabase.auth.mfa.listFactors(),
     ]);
 
+  if (failed("viewer context", profileError || roleError)) throw new Error("Account unavailable");
   const roles = (roleRows ?? []).map((r) => r.role as AppRole);
   const highestRole: AppRole = roles.includes("super_admin")
     ? "super_admin"
@@ -59,6 +62,9 @@ export async function getViewerContext(): Promise<ViewerContext> {
         ? "moderator"
         : "player";
 
+  if ((roles.includes("admin") || roles.includes("super_admin")) && (aalError || factorError || !aalData || !factorData)) {
+    throw new Error("Could not verify administrator MFA. Please retry.");
+  }
   const verifiedTotpCount = (factorData?.totp ?? []).filter(
     (f) => f.status === "verified"
   ).length;
@@ -84,7 +90,7 @@ export async function getViewerContext(): Promise<ViewerContext> {
       verifiedTotpCount,
     },
   };
-}
+});
 
 export async function requirePlayerContext(): Promise<
   ViewerContext & { user: NonNullable<ViewerContext["user"]>; profile: Tables<"profiles"> }

@@ -1,7 +1,9 @@
+import { LocalTime } from "@/components/ui/local-time";
+import { failed } from "@/lib/query-status";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { formatDatePkt, formatPkr } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { formatPkr } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = {
   title: "Admin Overview",
@@ -11,8 +13,31 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminOverviewPage() {
   const supabase = await createClient();
+  // A single PostgREST request can truncate the ledger at the server row cap.
+  const transactions: { transaction_type: string; amount: number }[] = [];
+  for (;;) {
+    const offset = transactions.length;
+    const { data, error, count } = await supabase.from("wallet_transactions")
+      .select("transaction_type, amount", { count: "exact" })
+      .eq("status", "completed").order("created_at").order("id").range(offset, offset + 999);
+    if (failed("report ledger", error) || !data || count === null || (!data.length && count > offset)) {
+      throw new Error("Ledger unavailable");
+    }
+    transactions.push(...data);
+    if (transactions.length >= count) break;
+  }
 
-  const [{ data: statsJson }, { data: recentLogs }] = await Promise.all([
+  const sumType = (type: string) =>
+    transactions
+      .filter((t) => t.transaction_type === type)
+      .reduce((s, t) => s + t.amount, 0);
+
+  const entriesTotal = sumType("tournament_entry");
+  const refundsTotal = sumType("refund");
+  const prizesTotal = sumType("prize");
+
+
+  const [{ data: statsJson, error: statsJsonError }, { data: recentLogs, error: recentLogsError }] = await Promise.all([
     supabase.rpc("admin_get_dashboard_stats"),
     supabase
       .from("audit_logs")
@@ -20,6 +45,9 @@ export default async function AdminOverviewPage() {
       .order("created_at", { ascending: false })
       .limit(8),
   ]);
+  if (failed("(protected) read", statsJsonError || recentLogsError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   const stats = (statsJson ?? {}) as {
     total_users?: number;
@@ -43,7 +71,7 @@ export default async function AdminOverviewPage() {
     { label: "Approved Deposits", value: formatPkr(stats.total_deposits_pkr ?? 0) },
     { label: "Pending Deposits", value: String(stats.pending_deposits ?? 0), warn: (stats.pending_deposits ?? 0) > 0 },
     { label: "Pending Withdrawals", value: String(stats.pending_withdrawals ?? 0), warn: (stats.pending_withdrawals ?? 0) > 0 },
-    { label: "Platform Revenue", value: formatPkr(stats.platform_revenue_pkr ?? 0), highlight: true },
+    { label: "Platform Revenue", value: formatPkr(entriesTotal - refundsTotal - prizesTotal), highlight: true },
   ];
 
   return (
@@ -59,16 +87,12 @@ export default async function AdminOverviewPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Link href="/admin/tournaments">
-            <Button variant="primary" size="sm">
+          <Link href="/admin/tournaments" className={buttonVariants({ variant: "primary", size: "sm" })}>
               Manage Tournaments
-            </Button>
-          </Link>
-          <Link href="/admin/finance">
-            <Button variant="secondary" size="sm">
+            </Link>
+          <Link href="/admin/finance" className={buttonVariants({ variant: "secondary", size: "sm" })}>
               Review Payments
-            </Button>
-          </Link>
+            </Link>
         </div>
       </div>
 
@@ -124,7 +148,7 @@ export default async function AdminOverviewPage() {
                   </span>
                 </div>
                 <span className="font-mono text-arena-muted">
-                  {formatDatePkt(log.created_at)}
+                  <LocalTime value={log.created_at} />
                 </span>
               </div>
             ))}

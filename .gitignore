@@ -13,6 +13,7 @@
 
 # next.js
 /.next/
+/.next-dev/
 /out/
 
 # production
@@ -28,8 +29,23 @@ yarn-debug.log*
 yarn-error.log*
 
 # env files
-.env
-.env*.local
+.env*
+!.env.example
+/.vercel/
+/supabase/.temp/
+/supabase/.branches/
+
+# Keep local reports, exports and screenshots private. Only the SQL test inputs are tracked.
+/deliverables/*
+!/deliverables/M05-room-discovery-fix.reviewed.sql
+!/deliverables/team-roster-lock-review.sql
+!/deliverables/tournament-delete-unused-draft.v2.review.sql
+!/deliverables/task2-release-slot-update/
+/deliverables/task2-release-slot-update/*
+!/deliverables/task2-release-slot-update/pr10-integration/
+/deliverables/task2-release-slot-update/pr10-integration/*
+!/deliverables/task2-release-slot-update/pr10-integration/task2-numbered-slots-migration-draft.sql
+/public/brand/*-source.png
 
 # typescript
 *.tsbuildinfo

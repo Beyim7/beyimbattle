@@ -1,9 +1,10 @@
 "use client";
+import { LocalTime } from "@/components/ui/local-time";
+import { requestError } from "@/lib/query-status";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { formatDatePkt } from "@/lib/utils";
 import { Badge, statusToTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
@@ -45,7 +46,7 @@ export function NotificationsAdminClient({
         }
       );
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setTitle("");
@@ -63,7 +64,9 @@ export function NotificationsAdminClient({
     id: string,
     status: "open" | "in_progress" | "resolved" | "closed"
   ) {
-    await supabase.from("support_tickets").update({ status }).eq("id", id);
+    setError("");
+    const { error } = await supabase.from("support_tickets").update({ status }).eq("id", id).select("id").single();
+    if (error) return setError(requestError(error));
     router.refresh();
   }
 
@@ -71,7 +74,9 @@ export function NotificationsAdminClient({
     id: string,
     status: "new" | "in_review" | "resolved"
   ) {
-    await supabase.from("contact_messages").update({ status }).eq("id", id);
+    setError("");
+    const { error } = await supabase.from("contact_messages").update({ status }).eq("id", id).select("id").single();
+    if (error) return setError(requestError(error));
     router.refresh();
   }
 
@@ -135,7 +140,7 @@ export function NotificationsAdminClient({
             required
             value={msg}
             onChange={(e) => setMsg(e.target.value)}
-            placeholder="Check-in starts at 8:30 PM PKT..."
+            placeholder="Check your match schedule in Player Hub..."
           />
         </div>
         <Button type="submit" variant="primary" disabled={loading} loading={loading}>
@@ -219,7 +224,7 @@ export function NotificationsAdminClient({
               </div>
               <p className="text-arena-muted">{cm.message}</p>
               <p className="font-mono text-arena-muted/70">
-                {formatDatePkt(cm.created_at)}
+                <LocalTime value={cm.created_at} />
               </p>
             </div>
           ))

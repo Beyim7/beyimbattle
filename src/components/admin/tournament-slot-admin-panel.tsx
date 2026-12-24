@@ -40,7 +40,7 @@ export function TournamentSlotAdminPanel({
     setError(""); setMessage(""); setBusy(true);
     try {
       const { error: rpcError } = await supabase.rpc("admin_assign_tournament_slot", { p_registration_id: registration.registrationId, p_slot_number: slot });
-      if (rpcError) { setError(rpcError.message); return; }
+      if (rpcError) { console.error("Slot update failed", rpcError.code); setError("Slot update failed. Refresh availability and try again."); return; }
       setMessage(`Lobby slot #${slot} assigned.`); router.refresh();
     } catch { setError("Slot assignment could not be confirmed. Refresh before retrying."); }
     finally { setBusy(false); }
@@ -52,7 +52,7 @@ export function TournamentSlotAdminPanel({
     setError(""); setMessage(""); setBusy(true);
     try {
       const { error: rpcError } = await supabase.rpc("admin_release_tournament_slot", { p_tournament_id: tournamentId, p_registration_id: registration.registrationId });
-      if (rpcError) { setError(rpcError.message); return; }
+      if (rpcError) { console.error("Slot update failed", rpcError.code); setError("Slot update failed. Refresh availability and try again."); return; }
       setMessage(`Slot #${registration.slotNumber} released. ${registration.label} remains actively registered.`); router.refresh();
     } catch { setError("Slot release could not be confirmed. Refresh before retrying."); }
     finally { setBusy(false); }

@@ -1,3 +1,4 @@
+import { failed } from "@/lib/query-status";
 import { requireAdminContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { SettingsAdminClient } from "@/components/admin/settings-admin-client";
@@ -12,11 +13,12 @@ export default async function AdminSettingsPage() {
   const viewer = await requireAdminContext();
   const supabase = await createClient();
 
-  const [{ data: paymentJson }, { data: platformSettings }] = await Promise.all([
+  const [{ data: paymentJson, error: paymentError }, { data: platformSettings, error: platformError }] = await Promise.all([
     supabase.rpc("admin_get_payment_settings"),
-    supabase.from("platform_settings").select("*").eq("id", true).maybeSingle(),
+    supabase.from("platform_settings").select("*").eq("id", true).single(),
   ]);
 
+  if (failed("settings", platformError || paymentError)) throw new Error("Settings unavailable");
   return (
     <div className="space-y-6">
       <div>

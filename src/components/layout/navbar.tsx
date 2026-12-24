@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, X, Bell, Shield, LogOut, Wallet, Download } from "lucide-react";
 import { useInstallApp } from "@/components/pwa/install-app-provider";
 import { BrandLogo } from "@/components/brand-logo";
-import { Button } from "@/components/ui/button";
+import { MobileDock } from "./mobile-dock";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn, formatPkr } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 
@@ -14,8 +15,8 @@ export interface NavbarViewer {
   id: string;
   username: string;
   isAdmin: boolean;
-  walletBalance: number;
-  unreadNotifications: number;
+  walletBalance: number | null;
+  unreadNotifications: number | null;
 }
 
 const PUBLIC_LINKS = [
@@ -31,9 +32,70 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const header = useRef<HTMLElement>(null);
+  const isCurrent = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  useEffect(() => setMobileOpen(false), [pathname]);
+  useEffect(() => {
+    if (!mobileOpen) return;
+    function dismiss(event: Event) {
+      if (event.target instanceof Node && !header.current?.contains(event.target)) setMobileOpen(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setMobileOpen(false);
+      toggle.current?.focus();
+    }
+    const wide = window.matchMedia("(min-width: 1280px)");
+    const close = () => setMobileOpen(false);
+    wide.addEventListener("change", close);
+    document.addEventListener("keydown", escape);
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      wide.removeEventListener("change", close);
+      document.removeEventListener("keydown", escape);
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [mobileOpen]);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const { isInstalled, installApp } = useInstallApp();
+
+  // Realtime is optional. Refresh the existing server-rendered count and inbox
+  // when an unread item is replaced, even if the count stays the same.
+  const userId = viewer?.id;
+  const unread = viewer?.unreadNotifications;
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    let pending = false;
+    let latest: string | undefined;
+    async function checkInbox() {
+      if (document.hidden || pending || !userId) return;
+      pending = true;
+      try {
+        const { data, error, count } = await createClient().from("notifications")
+          .select("id", { count: "exact" }).eq("user_id", userId).eq("is_read", false)
+          .order("created_at", { ascending: false }).order("id").limit(1);
+        if (!active || error || count === null) return;
+        const next = data?.[0]?.id ?? "";
+        if (count !== unread || (latest !== undefined && next !== latest)) router.refresh();
+        latest = next;
+      } catch {
+        // Keep the last server count until the next successful check.
+      } finally { pending = false; }
+    }
+    void checkInbox();
+    const timer = setInterval(checkInbox, 30000);
+    document.addEventListener("visibilitychange", checkInbox);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", checkInbox);
+    };
+  }, [userId, unread, router]);
 
   async function handleSignOut() {
     if (signingOut) return;
@@ -42,7 +104,7 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
     try {
       const { error } = await createClient().auth.signOut();
       if (error) {
-        setSignOutError(error.message);
+        setSignOutError("Could not sign out. Please retry.");
         return;
       }
       setMobileOpen(false);
@@ -56,7 +118,8 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-arena-border bg-arena-bg/95 backdrop-blur">
+    <>
+    <header ref={header} className="app-header sticky top-0 z-40 border-b border-arena-border bg-arena-bg/95 backdrop-blur">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-brand-dark"
@@ -64,17 +127,18 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
         Skip to main content
       </a>
 
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:px-6 sm:py-3.5 lg:px-8">
         <BrandLogo href="/" />
 
-        <nav aria-label="Primary" className="hidden items-center gap-6 md:flex">
+        <nav aria-label="Primary" className="hidden shrink-0 items-center gap-4 xl:flex 2xl:gap-6">
           {PUBLIC_LINKS.map((item) => {
-            const active =
-              pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const active = isCurrent(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={item.href === "/dashboard" ? false : undefined}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "text-xs font-bold uppercase tracking-wider transition-colors",
                   active
@@ -88,7 +152,7 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
           })}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-3 xl:flex">
           {viewer ? (
             <>
               <Link
@@ -96,16 +160,16 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
                 className="inline-flex items-center gap-1.5 rounded border border-arena-border bg-arena-surface px-2.5 py-1.5 font-mono text-xs font-semibold text-brand hover:border-brand/60"
               >
                 <Wallet className="h-3.5 w-3.5" />
-                {formatPkr(viewer.walletBalance)}
+                {viewer.walletBalance === null ? "Balance unavailable" : formatPkr(viewer.walletBalance)}
               </Link>
 
               <Link
                 href="/dashboard/notifications"
-                aria-label={`Notifications (${viewer.unreadNotifications} unread)`}
+                aria-label={`Notifications (${viewer.unreadNotifications ?? "unknown"} unread)`}
                 className="relative inline-flex h-9 w-9 items-center justify-center rounded border border-arena-border bg-arena-surface text-arena-muted hover:border-brand/50 hover:text-arena-text"
               >
                 <Bell className="h-4 w-4" />
-                {viewer.unreadNotifications > 0 && (
+                {viewer.unreadNotifications !== null && viewer.unreadNotifications > 0 && (
                   <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-black text-brand-dark">
                     {viewer.unreadNotifications > 9
                       ? "9+"
@@ -114,17 +178,15 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
                 )}
               </Link>
 
-              <Link href="/dashboard">
-                <Button variant="secondary" size="sm">
-                  @{viewer.username}
-                </Button>
+              <Link href="/dashboard" className={buttonVariants({variant:"secondary",size:"sm"})}>
+                  <span className="max-w-28 truncate">@{viewer.username}</span>
+                
               </Link>
 
               {viewer.isAdmin && (
-                <Link href="/admin">
-                  <Button variant="primary" size="sm">
+                <Link href="/admin" className={buttonVariants({variant:"primary",size:"sm"})}>
                     <Shield className="h-3.5 w-3.5" /> Admin
-                  </Button>
+                  
                 </Link>
               )}
 
@@ -142,44 +204,57 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
             </>
           ) : (
             <>
-              <Link href="/login">
-                <Button variant="ghost" size="sm">
+              <Link href="/login" className={buttonVariants({variant:"ghost",size:"sm"})}>
                   Sign in
-                </Button>
+                
               </Link>
-              <Link href="/register">
-                <Button variant="primary" size="sm">
+              <Link href="/register" className={buttonVariants({variant:"primary",size:"sm"})}>
                   Join the Zone
-                </Button>
+                
               </Link>
             </>
           )}
         </div>
 
-        <button
-          type="button"
-          className="inline-flex h-10 w-10 items-center justify-center rounded border border-arena-border bg-arena-surface text-arena-text md:hidden"
-          aria-expanded={mobileOpen}
-          aria-controls="mobile-menu"
-          aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
-          onClick={() => setMobileOpen((prev) => !prev)}
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="ml-auto flex items-center gap-3 xl:hidden">
+          {viewer ? (
+            <Link href="/dashboard/notifications" onClick={() => setMobileOpen(false)}
+              aria-label={`Notifications (${viewer.unreadNotifications ?? "unknown"} unread)`}
+              className="relative grid size-11 place-items-center">
+              <Bell className="size-5" />
+              {!!viewer.unreadNotifications && <span className="absolute right-2 top-2 size-2 rounded-full bg-brand" />}
+            </Link>
+          ) : (
+            <Link href="/login" onClick={() => setMobileOpen(false)} className="px-1 py-3 text-sm font-bold text-brand">Sign in</Link>
+          )}
+          <button
+            ref={toggle}
+            type="button"
+            className="inline-flex size-11 items-center justify-center rounded border border-arena-border bg-arena-surface text-arena-text"
+            aria-expanded={mobileOpen}
+            aria-controls={mobileOpen ? "mobile-menu" : undefined}
+            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            onClick={() => setMobileOpen((prev) => !prev)}
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {mobileOpen && (
         <div
           id="mobile-menu"
-          className="border-t border-arena-border bg-arena-surface px-4 py-4 md:hidden"
+          className="absolute inset-x-0 top-full max-h-[calc(100dvh-74px)] overflow-y-auto overscroll-contain border-y border-arena-border bg-arena-surface p-4 shadow-2xl xl:hidden"
         >
           <nav aria-label="Mobile" className="flex flex-col gap-2">
             {PUBLIC_LINKS.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={item.href === "/dashboard" ? false : undefined}
                 onClick={() => setMobileOpen(false)}
-                className="rounded px-3 py-2 text-sm font-bold uppercase tracking-wider text-arena-text hover:bg-arena-elevated"
+                aria-current={isCurrent(item.href) ? "page" : undefined}
+                className="rounded px-3 py-3 text-sm font-bold uppercase tracking-wider text-arena-text hover:bg-arena-elevated aria-[current=page]:bg-brand/10 aria-[current=page]:text-brand"
               >
                 {item.label}
               </Link>
@@ -215,14 +290,14 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
                   onClick={() => setMobileOpen(false)}
                   className="rounded px-3 py-2 font-mono text-sm text-arena-text hover:bg-arena-elevated"
                 >
-                  Wallet: {formatPkr(viewer.walletBalance)}
+                  Wallet: {viewer.walletBalance === null ? "Balance unavailable" : formatPkr(viewer.walletBalance)}
                 </Link>
                 <Link
                   href="/dashboard/notifications"
                   onClick={() => setMobileOpen(false)}
                   className="rounded px-3 py-2 text-sm text-arena-text hover:bg-arena-elevated"
                 >
-                  Notifications ({viewer.unreadNotifications} unread)
+                  Notifications ({viewer.unreadNotifications ?? "unknown"} unread)
                 </Link>
                 {viewer.isAdmin && (
                   <Link
@@ -252,18 +327,18 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
                   onClick={() => setMobileOpen(false)}
                   className="flex-1"
                 >
-                  <Button variant="secondary" className="w-full">
+                  <span className={buttonVariants({variant:"secondary",className:"w-full"})}>
                     Sign in
-                  </Button>
+                  </span>
                 </Link>
                 <Link
                   href="/register"
                   onClick={() => setMobileOpen(false)}
                   className="flex-1"
                 >
-                  <Button variant="primary" className="w-full">
+                  <span className={buttonVariants({variant:"primary",className:"w-full"})}>
                     Register
-                  </Button>
+                  </span>
                 </Link>
               </div>
             )}
@@ -276,5 +351,7 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
         </div>
       )}
     </header>
+    <MobileDock signedIn={!!viewer} admin={viewer?.isAdmin === true} unread={viewer?.unreadNotifications ?? 0} />
+    </>
   );
 }

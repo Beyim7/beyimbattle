@@ -1,4 +1,5 @@
 "use client";
+import { authDestination } from "@/lib/auth-destination";
 
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -7,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { createSubmissionLock } from "@/lib/loading/submission-lock";
+import { PasswordInput } from "@/components/auth/password-input";
 import { Input, Label } from "@/components/ui/input";
 
 export function LoginForm({
@@ -30,14 +32,11 @@ export function LoginForm({
       ? "Authentication callback failed. Please try signing in again."
       : initialError === "verification_failed"
         ? "Verification link expired or invalid. Request a new one."
-        : initialError || ""
+        : initialError ? "Sign-in failed. Please retry." : ""
   );
-  const [message] = useState(initialMessage || "");
+  const [message] = useState(initialMessage === "password_reset" ? "Password reset successfully." : "");
 
-  const safeNext =
-    nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
-      ? nextPath
-      : "/dashboard";
+  const safeNext = authDestination(nextPath);
 
   async function handleEmailLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -51,12 +50,12 @@ export function LoginForm({
       });
 
       if (signInError) {
-        setError(signInError.message);
+        setError("Sign-in failed. Check your email, password and email confirmation.");
         return;
       }
 
       if (data.user) {
-        const [{ data: profile }, { data: roles }, { data: aal }] = await Promise.all([
+        const [{ data: profile, error: profileError }, { data: roles, error: roleError }, { data: aal }] = await Promise.all([
           supabase
             .from("profiles")
             .select("profile_complete")
@@ -66,8 +65,12 @@ export function LoginForm({
           supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
         ]);
 
+        if (profileError || roleError) {
+          setError("Signed in, but account details could not load. Refresh to retry.");
+          return;
+        }
         if (!profile || !profile.profile_complete) {
-          router.push("/onboarding");
+          router.push("/onboarding?next="+encodeURIComponent(safeNext));
           router.refresh();
           return;
         }
@@ -76,7 +79,7 @@ export function LoginForm({
           (r) => r.role === "admin" || r.role === "super_admin"
         );
         if (isAdmin && safeNext.startsWith("/admin") && aal?.currentLevel !== "aal2") {
-          router.push("/admin/mfa");
+          router.push("/admin/mfa?next="+encodeURIComponent(safeNext));
           router.refresh();
           return;
         }
@@ -101,7 +104,7 @@ export function LoginForm({
       // Supabase browser session so it cannot remain the active app identity.
       const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
       if (signOutError) {
-        setError(signOutError.message);
+        setError("Could not end the previous session. Please retry.");
         return;
       }
 
@@ -115,7 +118,7 @@ export function LoginForm({
         },
       });
       if (oauthError) {
-        setError(oauthError.message);
+        setError("Could not start Google sign-in. Please retry.");
       }
     } catch {
       setError("The request could not be completed. Check your connection and retry.");
@@ -164,9 +167,8 @@ export function LoginForm({
               Forgot password?
             </Link>
           </div>
-          <Input
+          <PasswordInput
             id="login-password"
-            type="password"
             autoComplete="current-password"
             required
             value={password}
@@ -191,7 +193,7 @@ export function LoginForm({
 
       <p className="text-center text-xs text-arena-muted">
         New to BEYIM Battle Zone?{" "}
-        <Link href="/register" className="font-bold text-brand hover:underline">
+        <Link href={"/register?next="+encodeURIComponent(safeNext)} className="font-bold text-brand hover:underline">
           Create player account
         </Link>
       </p>

@@ -1,3 +1,9 @@
+import { TournamentCard } from "@/components/tournaments/tournament-card";
+import { ListingRefresh } from "@/components/tournaments/listing-refresh";
+import { getViewerContext } from "@/lib/auth";
+import { LocalTime } from "@/components/ui/local-time";
+import { nextListingChange, homeSchedule, homeTournaments } from "@/lib/home-tournaments";
+import { failed } from "@/lib/query-status";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -11,74 +17,73 @@ import {
   Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import {
-  formatDatePkt,
-  formatPkr,
-  getTournamentStatusLabel,
-} from "@/lib/utils";
+import { formatPkr } from "@/lib/utils";
 import { Badge, statusToTone } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const supabase = await createClient();
 
+  const now = new Date().toISOString();
   const [
-    { data: tournaments },
-    { data: upcomingMatches },
-    { data: topLeaderboard },
-    { data: platformSettings },
-    { count: playerCount },
-    { count: teamCount },
-    { count: completedMatchesCount },
+    viewer,
+    active,
+    schedule,
+    { data: topLeaderboard, error: topLeaderboardError },
+    { data: platformSettings, error: platformSettingsError },
+    { count: playerCount, error: playerCountError },
+    { data: teams, error: teamCountError },
+    { count: completedMatchesCount, error: completedMatchesCountError },
   ] = await Promise.all([
-    supabase
-      .from("tournaments")
-      .select("*")
-      .neq("status", "draft")
-      .order("is_featured", { ascending: false })
-      .order("tournament_starts_at", { ascending: true })
-      .limit(12),
-    supabase
-      .from("matches")
-      .select("*, tournaments(title, slug, tournament_type)")
-      .in("status", ["scheduled", "live"])
-      .order("scheduled_at", { ascending: true })
-      .limit(6),
+    getViewerContext(),
+    homeTournaments(supabase, now).catch(() => null),
+    homeSchedule(supabase, now).catch(() => null),
     supabase
       .from("leaderboard_entries")
-      .select("*, tournaments(title, slug)")
+      .select("id,display_name,mode,kills,total_points,tournaments!inner(slug)")
+      .neq("tournaments.status", "draft")
       .order("total_points", { ascending: false })
       .order("wins", { ascending: false })
+      .order("kills", { ascending: false })
+      .order("id")
       .limit(6),
-    supabase.from("platform_settings").select("*").eq("id", true).maybeSingle(),
+    supabase.from("platform_settings").select("featured_announcement").eq("id", true).maybeSingle(),
     supabase
       .from("public_profiles")
       .select("id", { count: "exact", head: true }),
-    supabase.from("teams").select("id", { count: "exact", head: true }),
+    supabase.from("public_team_count").select("team_count").single(),
     supabase
-      .from("matches")
+      .from("public_match_schedule")
       .select("id", { count: "exact", head: true })
       .eq("status", "completed"),
   ]);
 
-  const allTournaments = tournaments ?? [];
-  const featuredTournaments = allTournaments
-    .filter((t) => t.is_featured || t.status === "registration_open")
-    .slice(0, 3);
-  const liveTournaments = allTournaments.filter((t) => t.status === "ongoing");
-  const completedTournaments = allTournaments
-    .filter((t) => t.status === "completed")
-    .slice(0, 3);
-
-  const totalPrizePool = allTournaments.reduce(
+  failed("announcement", platformSettingsError);
+  failed("players", playerCountError);
+  failed("team count", teamCountError);
+  failed("completed matches", completedMatchesCountError);
+  const tournamentsError = active ? null : { code: "unavailable" };
+  const upcomingMatchesError = active && schedule ? null : { code: "unavailable" };
+  const tournaments = active?.data ?? [];
+  const eligible = new Set(tournaments.map(t => t.id));
+  const upcomingMatches = schedule?.data.filter(m => eligible.has(m.tournament_id)).slice(0, 6);
+  const liveTournaments = tournaments.filter(t => t.status === "ongoing").slice(0, 12);
+  const upcoming = tournaments.filter(t => t.status !== "ongoing");
+  const featuredTournaments = upcoming.slice(0, 3);
+  const spotlight = liveTournaments[0] ?? upcoming.reduce<typeof upcoming[number] | undefined>(
+    (first, t) => !first || Date.parse(t.tournament_starts_at) < Date.parse(first.tournament_starts_at) ? t : first, undefined
+  );
+  const rendered = Date.parse(now);
+  const totalPrizePool = active?.data.reduce(
     (sum, t) => sum + Number(t.prize_pool ?? 0),
     0
   );
 
   return (
-    <main>
+    <main className="arena-home">
+      <ListingRefresh rendered={rendered} at={nextListingChange(tournaments, rendered)} />
       {platformSettings?.featured_announcement && (
         <div className="border-b border-brand/30 bg-brand/10 px-4 py-2 text-center text-xs font-semibold text-brand">
           {platformSettings.featured_announcement}
@@ -86,103 +91,99 @@ export default async function HomePage() {
       )}
 
       {/* CINEMATIC HERO */}
-      <section className="relative isolate overflow-hidden border-b border-arena-border bg-arena-bg">
-        <div className="absolute inset-0 -z-10">
-          <Image
-            src="/images/hero-arena.jpg"
-            alt=""
-            fill
-            priority
-            className="object-cover object-center opacity-45"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-arena-bg via-arena-bg/85 to-arena-bg/35" />
-          <div className="absolute inset-0 bg-gradient-to-t from-arena-bg via-transparent to-arena-bg/50" />
+      <section className="home-hero relative isolate overflow-hidden border-b border-arena-border bg-arena-bg">
+        <div className="arena-hero-art">
+          <Image src="/images/hero-arena.jpg" alt="" fill priority sizes="100vw" className="object-cover" />
         </div>
-
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8 lg:py-28">
-          <div className="max-w-3xl">
-            <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.3em] text-brand">
-              <span className="h-2 w-2 rounded-full bg-brand" />
-              PAKISTAN · PUBG MOBILE ESPORTS
-            </p>
-
-            <h1 className="mt-5 font-display text-6xl font-black uppercase leading-[0.88] tracking-tight text-arena-text sm:text-8xl lg:text-9xl">
-              DROP IN.
-              <br />
-              <span className="text-brand">RISE UP.</span>
+        <div className="hero-content relative mx-auto flex max-w-7xl flex-col justify-between gap-8 px-4 py-10 sm:px-6 sm:py-16 lg:flex-row lg:items-end lg:px-8 lg:py-20">
+          <div>
+            <p className="arena-kicker">Pakistan &nbsp;/&nbsp; PUBG Mobile</p>
+            <h1 className="arena-headline mt-6 font-display font-black uppercase">
+              Drop in.<br /><span className="text-brand">Rise up.</span>
             </h1>
-
-            <p className="mt-6 max-w-xl text-lg text-arena-text/90 sm:text-xl">
-              Find your lobby. Bring your squad. Earn your place.
+            <p className="mt-5 max-w-sm text-base leading-relaxed text-arena-text sm:text-lg">
+              Play solo, duo or squad. Compete for PKR prizes and climb the leaderboard.
             </p>
-
-            <div className="mt-4 flex flex-wrap items-center gap-3 font-mono text-xs font-bold uppercase tracking-[0.25em] text-arena-muted">
-              <span>
-                SOLO <span className="text-brand">·</span> DUO <span className="text-brand">·</span> SQUAD
-              </span>
-            </div>
-
-            <div className="mt-8 flex flex-wrap gap-4">
-              <Link href="/tournaments">
-                <Button variant="primary" size="lg">
-                  Find a Tournament <ArrowRight className="h-4 w-4" />
-                </Button>
+            <div className="hero-actions mt-7 flex flex-wrap gap-3">
+              <Link href="/tournaments" className={buttonVariants({variant:"primary",size:"lg",className:"max-sm:w-full"})}>
+                Find a tournament <ArrowRight className="size-4" />
               </Link>
-              <Link href="/register">
-                <Button variant="secondary" size="lg">
-                  Join the Zone <ArrowUpRight className="h-4 w-4" />
-                </Button>
+              <Link href={viewer.user ? "/dashboard/tournaments" : "/register"} className={buttonVariants({variant:"secondary",size:"lg",className:"max-sm:w-full"})}>
+                {viewer.user ? "My tournaments" : "Join the Zone"} <ArrowUpRight className="size-4" />
               </Link>
             </div>
-
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-arena-muted">
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-brand" /> Clear event rules
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-brand" /> Verified match results
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-brand" /> PKR wallet via Easypaisa &amp; JazzCash
-              </span>
+            <div className="hero-resources mt-5 flex flex-wrap gap-x-5 gap-y-2 text-xs text-arena-text/85">
+              <Link href="/rules" className="inline-flex items-center gap-1.5 hover:text-brand">
+                <CheckCircle2 className="size-4 text-brand" /> Event rules
+              </Link>
+              <Link href="/leaderboard" className="inline-flex items-center gap-1.5 hover:text-brand">
+                <Trophy className="size-4 text-brand" /> Verified results
+              </Link>
+              <Link href="/coins" className="inline-flex items-center gap-1.5 hover:text-brand">
+                <Wallet className="size-4 text-brand" /> Easypaisa &amp; JazzCash
+              </Link>
             </div>
           </div>
+          {spotlight && (
+            <Link href={"/tournaments/"+spotlight.slug}
+              className="spotlight group flex min-w-0 items-center justify-between gap-4 border border-white/20 border-l-2 border-l-brand bg-arena-bg/85 p-4 backdrop-blur-sm transition-colors hover:border-brand sm:max-w-sm lg:w-80">
+              <div className="min-w-0">
+                <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-brand">
+                  {spotlight.status === "ongoing" ? "Live now" : "Next up"} &middot; {spotlight.tournament_type}
+                </p>
+                <p className="mt-1 truncate font-display text-xl font-bold uppercase">{spotlight.title}</p>
+                <p className="text-xs text-arena-text/80">
+                  {spotlight.status === "ongoing" ? "Started " : "Starts "}<LocalTime value={spotlight.tournament_starts_at} />
+                </p>
+              </div>
+              <ArrowUpRight className="size-6 shrink-0 text-brand transition-transform group-hover:-translate-y-1" />
+            </Link>
+          )}
         </div>
       </section>
 
+      <nav aria-label="Browse formats" className="format-rail md:hidden">
+        {["solo", "duo", "squad"].map((mode,i) => (
+          <Link key={mode} href={"/tournaments?mode="+mode}>
+            <span aria-hidden>{Array.from({length:[1,2,4][i]},(_,n)=><i key={n} />)}</span>
+            {mode}
+          </Link>
+        ))}
+      </nav>
+
       {/* TOURNAMENT STATISTICS BAR */}
-      <section className="border-b border-arena-border bg-arena-surface">
+      <section className="arena-stats border-b border-arena-border bg-arena-surface">
         <div className="mx-auto grid max-w-7xl grid-cols-2 divide-x divide-y divide-arena-border sm:grid-cols-4 sm:divide-y-0">
-          <div className="px-6 py-5">
+          <div className="min-w-0 px-4 py-4 sm:px-6 sm:py-5">
             <p className="text-[11px] font-bold uppercase tracking-widest text-arena-muted">
               Active Prize Pools
             </p>
-            <p className="mt-1 font-display text-3xl font-black text-brand">
-              {formatPkr(totalPrizePool)}
+            <p className="mt-1 break-words font-display text-xl font-black sm:text-2xl lg:text-3xl text-brand">
+              {totalPrizePool == null ? "Unavailable" : formatPkr(totalPrizePool)}
             </p>
           </div>
-          <div className="px-6 py-5">
+          <div className="min-w-0 px-4 py-4 sm:px-6 sm:py-5">
             <p className="text-[11px] font-bold uppercase tracking-widest text-arena-muted">
               Registered Players
             </p>
-            <p className="mt-1 font-display text-3xl font-black text-arena-text">
-              {playerCount ?? 0}
+            <p className="mt-1 break-words font-display text-xl font-black sm:text-2xl lg:text-3xl text-arena-text">
+              {playerCount ?? "Unavailable"}
             </p>
           </div>
-          <div className="px-6 py-5">
+          <div className="min-w-0 px-4 py-4 sm:px-6 sm:py-5">
             <p className="text-[11px] font-bold uppercase tracking-widest text-arena-muted">
               Competing Squads
             </p>
-            <p className="mt-1 font-display text-3xl font-black text-arena-text">
-              {teamCount ?? 0}
+            <p className="mt-1 break-words font-display text-xl font-black sm:text-2xl lg:text-3xl text-arena-text">
+              {teams?.team_count ?? "Unavailable"}
             </p>
           </div>
-          <div className="px-6 py-5">
+          <div className="min-w-0 px-4 py-4 sm:px-6 sm:py-5">
             <p className="text-[11px] font-bold uppercase tracking-widest text-arena-muted">
-              Verified Matches
+              Completed Matches
             </p>
-            <p className="mt-1 font-display text-3xl font-black text-arena-text">
-              {completedMatchesCount ?? 0}
+            <p className="mt-1 break-words font-display text-xl font-black sm:text-2xl lg:text-3xl text-arena-text">
+              {completedMatchesCount ?? "Unavailable"}
             </p>
           </div>
         </div>
@@ -196,7 +197,7 @@ export default async function HomePage() {
               <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">
                 ● Live Action
               </p>
-              <h2 className="mt-1 font-display text-3xl font-black uppercase tracking-tight">
+              <h2 className="mt-1 break-words font-display text-3xl font-black uppercase tracking-tight">
                 Live Tournaments
               </h2>
             </div>
@@ -208,35 +209,8 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-3">
-            {liveTournaments.map((t) => (
-              <Link
-                key={t.id}
-                href={`/tournaments/${t.slug}`}
-                className="arena-panel-interactive flex flex-col justify-between rounded p-5"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge tone="brand">LIVE</Badge>
-                    <span className="font-mono text-xs uppercase text-arena-muted">
-                      {t.tournament_type} · {t.map_name}
-                    </span>
-                  </div>
-                  <h3 className="mt-3 font-display text-2xl font-bold uppercase text-arena-text">
-                    {t.title}
-                  </h3>
-                  <p className="mt-1 text-xs text-arena-muted">
-                    Started {formatDatePkt(t.tournament_starts_at)}
-                  </p>
-                </div>
-                <div className="mt-5 flex items-center justify-between border-t border-arena-border pt-3 font-mono text-xs">
-                  <span className="text-brand">{formatPkr(t.prize_pool)} Prize</span>
-                  <span className="text-arena-muted">
-                    {t.registered_slots}/{t.total_slots} slots
-                  </span>
-                </div>
-              </Link>
-            ))}
+          <div className="event-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {liveTournaments.map(t => <TournamentCard key={t.id} event={t} now={rendered} />)}
           </div>
         </section>
       )}
@@ -246,10 +220,10 @@ export default async function HomePage() {
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">
-              ● Open Lobbies
+              ● Tournament calendar
             </p>
-            <h2 className="mt-1 font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">
-              Featured Tournaments
+            <h2 className="mt-1 break-words font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">
+              Upcoming Tournaments
             </h2>
           </div>
           <Link
@@ -260,62 +234,15 @@ export default async function HomePage() {
           </Link>
         </div>
 
-        {featuredTournaments.length === 0 ? (
+        {failed("tournaments", tournamentsError) ? <p role="alert">Tournaments are temporarily unavailable.</p> : featuredTournaments.length === 0 ? (
           <div className="arena-panel rounded p-8 text-center">
             <p className="text-sm text-arena-muted">
-              No public tournaments scheduled yet. Check back soon or create your squad in the dashboard.
+              No upcoming tournaments right now. Check back soon or create your squad in the dashboard.
             </p>
           </div>
         ) : (
-          <div className="grid gap-5 md:grid-cols-3">
-            {featuredTournaments.map((t) => (
-              <div
-                key={t.id}
-                className="arena-panel-interactive flex flex-col justify-between rounded p-5"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold uppercase text-brand">
-                      {t.tournament_type} · {t.map_name} · {t.match_type}
-                    </span>
-                    <Badge tone={statusToTone(t.status)}>
-                      {getTournamentStatusLabel(t.status)}
-                    </Badge>
-                  </div>
-                  <h3 className="mt-3 font-display text-2xl font-bold uppercase text-arena-text">
-                    {t.title}
-                  </h3>
-                  <p className="mt-1 text-xs text-arena-muted">
-                    Starts {formatDatePkt(t.tournament_starts_at)}
-                  </p>
-                  <div className="mt-4 grid grid-cols-2 gap-3 border-y border-arena-border py-3 text-xs">
-                    <div>
-                      <span className="block text-arena-muted">Entry Fee</span>
-                      <span className="font-mono font-bold text-arena-text">
-                        {Number(t.entry_fee) === 0
-                          ? "FREE"
-                          : formatPkr(t.entry_fee)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="block text-arena-muted">Prize Pool</span>
-                      <span className="font-mono font-bold text-brand">
-                        {formatPkr(t.prize_pool)}
-                      </span>
-                    </div>
-                  </div>
-                  <p className="mt-3 font-mono text-xs text-arena-muted">
-                    {t.registered_slots} / {t.total_slots} slots filled
-                  </p>
-                </div>
-
-                <Link href={`/tournaments/${t.slug}`} className="mt-5 block">
-                  <Button variant="primary" className="w-full">
-                    View Lobby &amp; Register
-                  </Button>
-                </Link>
-              </div>
-            ))}
+          <div className="event-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {featuredTournaments.map(t => <TournamentCard key={t.id} event={t} now={rendered} />)}
           </div>
         )}
       </section>
@@ -342,18 +269,14 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            {!upcomingMatches || upcomingMatches.length === 0 ? (
+            {failed("schedule", upcomingMatchesError) ? <p role="alert">Match schedule unavailable. Please try again later.</p> : !upcomingMatches || upcomingMatches.length === 0 ? (
               <div className="arena-panel rounded p-6 text-sm text-arena-muted">
                 Scheduled matches will appear here once lobby times are published.
               </div>
             ) : (
               <div className="space-y-3">
                 {upcomingMatches.map((m) => {
-                  const tour = m.tournaments as unknown as {
-                    title: string;
-                    slug: string;
-                    tournament_type: string;
-                  } | null;
+                  const tour = { slug: m.tournament_slug, title: m.tournament_title };
                   return (
                     <Link
                       key={m.id}
@@ -368,7 +291,7 @@ export default async function HomePage() {
                           {m.title} ({m.map_name})
                         </p>
                         <p className="mt-0.5 text-xs text-arena-muted">
-                          {formatDatePkt(m.scheduled_at)}
+                          <LocalTime value={m.scheduled_at} />
                         </p>
                       </div>
                       <Badge tone={statusToTone(m.status)}>{m.status}</Badge>
@@ -398,7 +321,7 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            {!topLeaderboard || topLeaderboard.length === 0 ? (
+            {failed("rankings", topLeaderboardError) ? <p role="alert">Rankings temporarily unavailable.</p> : !topLeaderboard || topLeaderboard.length === 0 ? (
               <div className="arena-panel rounded p-6 text-sm text-arena-muted">
                 Verified match points and top squads will appear here after the first lobby finishes.
               </div>
@@ -442,50 +365,18 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* RECENT TOURNAMENT WINNERS */}
-      {completedTournaments.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 lg:px-8">
-          <div className="mb-6">
-            <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">
-              ● Hall of Champions
-            </p>
-            <h2 className="mt-1 font-display text-3xl font-black uppercase tracking-tight">
-              Recent Completed Events
-            </h2>
-          </div>
-          <div className="grid gap-5 md:grid-cols-3">
-            {completedTournaments.map((t) => (
-              <Link
-                key={t.id}
-                href={`/tournaments/${t.slug}`}
-                className="arena-panel-interactive rounded p-5"
-              >
-                <Badge tone="brand">Completed</Badge>
-                <h3 className="mt-3 font-display text-xl font-bold uppercase">
-                  {t.title}
-                </h3>
-                <p className="mt-1 text-xs text-arena-muted">
-                  {t.tournament_type.toUpperCase()} · {t.map_name} ·{" "}
-                  {formatPkr(t.prize_pool)} Pool
-                </p>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
       {/* HOW IT WORKS */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="mb-8">
           <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">
-            ● Competitive Pipeline
+            ● Getting started
           </p>
-          <h2 className="mt-1 font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">
+          <h2 className="mt-1 break-words font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">
             How BEYIM Works
           </h2>
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="steps-rail grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
               icon: ShieldCheck,
@@ -496,14 +387,14 @@ export default async function HomePage() {
             {
               icon: Wallet,
               step: "02",
-              title: "Load PKR Wallet",
-              desc: "Deposit via Easypaisa or JazzCash with receipt verification. 1 Coin equals 1 PKR with an immutable ledger.",
+              title: "Fund paid entries",
+              desc: "Free tournaments need no deposit. For paid entries, use Easypaisa or JazzCash and submit your receipt for review. 1 Coin equals 1 PKR.",
             },
             {
               icon: Users,
               step: "03",
               title: "Enter Lobby & Get Room ID",
-              desc: "Register before deadline. Room ID and Password unlock securely inside your dashboard at release time.",
+              desc: "Register before the deadline. Once confirmed, check My Tournaments in Player Hub for room details at release time.",
             },
             {
               icon: Trophy,
@@ -546,16 +437,12 @@ export default async function HomePage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link href="/tournaments">
-              <Button variant="primary" size="lg">
+            <Link href="/tournaments" className={buttonVariants({ variant: "primary", size: "lg" })}>
                 Browse Lobbies
-              </Button>
-            </Link>
-            <Link href="/rules">
-              <Button variant="secondary" size="lg">
+              </Link>
+            <Link href="/rules" className={buttonVariants({ variant: "secondary", size: "lg" })}>
                 Read Rules
-              </Button>
-            </Link>
+              </Link>
           </div>
         </div>
       </section>

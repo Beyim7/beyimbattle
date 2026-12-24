@@ -66,7 +66,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/dashboard" className="hover:text-brand">
+                <Link prefetch={false} href="/dashboard" className="hover:text-brand">
                   Player Dashboard
                 </Link>
               </li>

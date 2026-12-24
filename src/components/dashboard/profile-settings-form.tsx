@@ -1,10 +1,11 @@
 "use client";
+import { LocalTime } from "@/components/ui/local-time";
+import { requestError } from "@/lib/query-status";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { profileUpdateSchema } from "@/lib/validations";
-import { formatDatePkt } from "@/lib/utils";
 import { Badge, statusToTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
@@ -29,6 +30,7 @@ export function ProfileSettingsForm({
   const router = useRouter();
 
   const [fullName, setFullName] = useState(profile.full_name ?? "");
+  const [support, setSupport] = useState(false);
   const [ign, setIgn] = useState(profile.pubg_player_name ?? "");
   const [uid, setUid] = useState(profile.pubg_uid ?? "");
   const [bio, setBio] = useState(profile.bio ?? "");
@@ -84,10 +86,11 @@ export function ProfileSettingsForm({
           pubg_uid: parsed.data.pubg_uid,
           bio: parsed.data.bio || null,
         })
-        .eq("id", userId);
+        .eq("id", userId).select("id").single();
 
       if (updErr) {
-        setError(updErr.message);
+        if (avatarFile) setAvatarUploadStatus("failed");
+        setError(requestError(updErr));
         return;
       }
 
@@ -116,7 +119,7 @@ export function ProfileSettingsForm({
         priority: ticketPriority,
       });
       if (insErr) {
-        setError(insErr.message);
+        setError(requestError(insErr));
         return;
       }
       setTicketSubject("");
@@ -131,7 +134,11 @@ export function ProfileSettingsForm({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="profile-screen space-y-6" data-panel={support ? "support" : "profile"}>
+      <div role="group" aria-label="Account sections" className="mobile-switch md:hidden">
+        <button type="button" disabled={loading} aria-pressed={!support} onClick={() => setSupport(false)}>My profile</button>
+        <button type="button" disabled={loading} aria-pressed={support} onClick={() => setSupport(true)}>Support tickets</button>
+      </div>
       {error && (
         <div role="alert" className="rounded border border-arena-borderStrong bg-arena-elevated px-4 py-3 text-xs text-arena-text">
           {error}
@@ -144,7 +151,7 @@ export function ProfileSettingsForm({
       )}
 
       {/* Protected Account Metadata */}
-      <section className="arena-panel grid gap-4 rounded p-5 sm:grid-cols-3">
+      <section className="profile-meta arena-panel grid gap-4 rounded p-5 sm:grid-cols-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-wider text-arena-muted">
             Username (Locked)
@@ -170,7 +177,7 @@ export function ProfileSettingsForm({
       </section>
 
       {/* Editable Profile Form */}
-      <section className="arena-panel rounded p-6">
+      <section className="profile-edit arena-panel rounded p-6">
         <h2 className="font-display text-2xl font-bold uppercase">
           Esports Identity &amp; Avatar
         </h2>
@@ -257,7 +264,7 @@ export function ProfileSettingsForm({
       </section>
 
       {/* Support Tickets */}
-      <section className="arena-panel rounded p-6 space-y-5">
+      <section className="profile-support arena-panel rounded p-6 space-y-5">
         <div>
           <h2 className="font-display text-2xl font-bold uppercase">
             Support Tickets
@@ -321,7 +328,7 @@ export function ProfileSettingsForm({
               >
                 <div>
                   <p className="font-bold text-arena-text">{tk.subject}</p>
-                  <p className="text-arena-muted">{formatDatePkt(tk.created_at)}</p>
+                  <p className="text-arena-muted"><LocalTime value={tk.created_at} /></p>
                 </div>
                 <Badge tone={statusToTone(tk.status)}>{tk.status}</Badge>
               </div>

@@ -13,7 +13,7 @@ export default async function LoginPage({
 }) {
   const viewer = await getViewerContext();
   const params = await searchParams;
-  if (viewer.user) {
+  if (viewer.user && params.next !== "/admin") {
     redirect(viewer.profile?.profile_complete ? "/dashboard" : "/onboarding");
   }
 

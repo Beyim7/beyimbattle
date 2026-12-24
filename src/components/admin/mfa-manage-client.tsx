@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ShieldCheck, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Badge } from "@/components/ui/badge";
@@ -27,15 +27,24 @@ export function MfaManageClient() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  async function refreshFactors() {
-    const { data } = await supabase.auth.mfa.listFactors();
-    setFactors((data?.totp ?? []).filter((f) => f.status === "verified"));
-  }
+  const [factorStatus, setFactorStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const refreshFactors = useCallback(async () => {
+    setFactorStatus("loading");
+    try {
+      const { data, error } = await supabase.auth.mfa.listFactors();
+      if (error || !data) throw new Error("Factors unavailable");
+      setFactors(data.totp.filter(f => f.status === "verified"));
+      setFactorStatus("ready");
+    } catch {
+      setFactors([]);
+      setFactorStatus("failed");
+      setError("Could not load authenticators. Refresh to retry.");
+    }
+  }, [supabase]);
 
   useEffect(() => {
-    refreshFactors();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    void refreshFactors();
+  }, [refreshFactors]);
 
   async function startBackupEnroll() {
     setError("");
@@ -47,7 +56,7 @@ export function MfaManageClient() {
         friendlyName: friendlyName.trim() || "Backup Authenticator",
       });
       if (err) {
-        setError(err.message);
+        setError("Authenticator request failed. Refresh and retry.");
         return;
       }
       setEnrollData({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
@@ -66,7 +75,7 @@ export function MfaManageClient() {
     try {
       const ch = await supabase.auth.mfa.challenge({ factorId: enrollData.id });
       if (ch.error) {
-        setError(ch.error.message);
+        setError("Authenticator request failed. Refresh and retry.");
         return;
       }
       const vf = await supabase.auth.mfa.verify({
@@ -75,7 +84,7 @@ export function MfaManageClient() {
         code: code.trim(),
       });
       if (vf.error) {
-        setError(vf.error.message);
+        setError("Verification failed. Enter a fresh code.");
         return;
       }
       setEnrollData(null);
@@ -90,7 +99,7 @@ export function MfaManageClient() {
   }
 
   async function removeFactor(factorId: string) {
-    if (factors.length <= 1) {
+    if (factorStatus !== "ready" || factors.length <= 1) {
       setError("You must keep at least one verified authenticator factor.");
       return;
     }
@@ -100,7 +109,7 @@ export function MfaManageClient() {
     try {
       const { error: err } = await supabase.auth.mfa.unenroll({ factorId });
       if (err) {
-        setError(err.message);
+        setError("Authenticator request failed. Refresh and retry.");
         return;
       }
       setMessage("Authenticator factor removed.");
@@ -124,7 +133,7 @@ export function MfaManageClient() {
           </p>
         </div>
         <Badge tone="brand">
-          <ShieldCheck className="h-3.5 w-3.5" /> {factors.length} Verified
+          <ShieldCheck className="h-3.5 w-3.5" /> {factorStatus === "loading" ? "Loading authenticators?" : factorStatus === "failed" ? "Check authenticator status" : factors.length + " Verified"}
         </Badge>
       </div>
 
@@ -151,7 +160,7 @@ export function MfaManageClient() {
               </p>
               <p className="font-mono text-arena-muted">ID: {f.id}</p>
             </div>
-            {factors.length > 1 && (
+            {factorStatus === "ready" && factors.length > 1 && (
               <Button
                 size="sm"
                 variant="danger"

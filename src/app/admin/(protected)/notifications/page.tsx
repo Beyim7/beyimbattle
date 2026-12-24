@@ -1,3 +1,4 @@
+import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
 import { NotificationsAdminClient } from "@/components/admin/notifications-admin-client";
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminNotificationsPage() {
   const supabase = await createClient();
 
-  const [{ data: users }, { data: tickets }, { data: contactMsgs }] =
+  const [{ data: users, error: usersError }, { data: tickets, error: ticketsError }, { data: contactMsgs, error: contactMsgsError }] =
     await Promise.all([
       supabase.from("profiles").select("id, username").order("username"),
       supabase
@@ -24,6 +25,9 @@ export default async function AdminNotificationsPage() {
         .order("created_at", { ascending: false })
         .limit(30),
     ]);
+  if (failed("notifications read", usersError || ticketsError || contactMsgsError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   const userMap = new Map((users ?? []).map((u) => [u.id, u.username]));
 

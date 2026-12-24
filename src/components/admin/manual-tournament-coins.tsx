@@ -1,9 +1,11 @@
 "use client";
+import { LocalTime } from "@/components/ui/local-time";
+import { requestError } from "@/lib/query-status";
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { formatDatePkt, formatPkr } from "@/lib/utils";
+import { formatPkr } from "@/lib/utils";
 import { Badge, statusToTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
@@ -185,7 +187,7 @@ export function ManualTournamentCoins({
         p_amount: amount,
       });
       if (error) {
-        setFeedback((current) => ({ ...current, [key]: { kind: "error", text: error.message } }));
+        setFeedback((current) => ({ ...current, [key]: { kind: "error", text: requestError(error) } }));
         return;
       }
       const result = parseCreditResult(data);
@@ -295,7 +297,7 @@ export function ManualTournamentCoins({
                             <Badge tone={statusToTone(player.registrationStatus)}>{player.registrationStatus}</Badge>
                             <span>{player.reservedSlots} player slot(s)</span>
                             <span>Entry {formatPkr(player.paidAmount)}</span>
-                            <span>Registered {formatDatePkt(player.registeredAt)}</span>
+                            <span>Registered <LocalTime value={player.registeredAt} /></span>
                           </div>
                         </td>
                         <td className="px-3 py-3 font-mono text-arena-text">{walletBalances[player.userId] === undefined ? "No wallet" : formatPkr(walletBalances[player.userId])}</td>
@@ -330,7 +332,7 @@ export function ManualTournamentCoins({
                                 {history.map((credit) => (
                                   <li key={credit.id} className="space-y-0.5 border-t border-arena-border pt-2 text-[10px]">
                                     <p className="font-semibold text-arena-text">{formatPkr(credit.amount)} · {credit.status}</p>
-                                    <p className="text-arena-muted">{formatDatePkt(credit.transaction_created_at ?? credit.created_at)} · wallet status {credit.transaction_status ?? "unknown"}</p>
+                                    <p className="text-arena-muted"><LocalTime value={credit.transaction_created_at ?? credit.created_at} /> · wallet status {credit.transaction_status ?? "unknown"}</p>
                                     <p className="break-all font-mono text-arena-muted">{credit.transaction_reference ?? "Wallet transaction reference unavailable"}</p>
                                   </li>
                                 ))}

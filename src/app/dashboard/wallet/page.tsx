@@ -1,3 +1,5 @@
+import { paymentInstructions } from "@/lib/validations";
+import { failed } from "@/lib/query-status";
 import { requirePlayerContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { WalletManager } from "@/components/dashboard/wallet-manager";
@@ -13,17 +15,17 @@ export default async function DashboardWalletPage() {
   const supabase = await createClient();
 
   const [
-    { data: wallet },
-    { data: instructions },
-    { data: deposits },
-    { data: withdrawals },
-    { data: transactions },
+    { data: wallet, error: walletError },
+    { data: instructions, error: instructionsError },
+    { data: deposits, error: depositsError },
+    { data: withdrawals, error: withdrawalsError },
+    { data: transactions, error: transactionsError },
   ] = await Promise.all([
     supabase
       .from("wallets")
       .select("*")
       .eq("user_id", viewer.user.id)
-      .maybeSingle(),
+      .single(),
     supabase.rpc("get_payment_instructions"),
     supabase
       .from("deposit_requests")
@@ -44,30 +46,13 @@ export default async function DashboardWalletPage() {
       .order("created_at", { ascending: false })
       .limit(50),
   ]);
+  if (failed("wallet read", walletError || instructionsError || depositsError || withdrawalsError || transactionsError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
-  const paymentConfig = (instructions ?? {
-    easypaisa_title: null,
-    easypaisa_account: null,
-    jazzcash_title: null,
-    jazzcash_account: null,
-    min_deposit: 100,
-    max_deposit: 1000000,
-    min_withdrawal: 100,
-    max_withdrawal: 1000000,
-    deposits_enabled: false,
-    withdrawals_enabled: false,
-  }) as {
-    easypaisa_title: string | null;
-    easypaisa_account: string | null;
-    jazzcash_title: string | null;
-    jazzcash_account: string | null;
-    min_deposit: number;
-    max_deposit: number;
-    min_withdrawal: number;
-    max_withdrawal: number;
-    deposits_enabled: boolean;
-    withdrawals_enabled: boolean;
-  };
+  const settings = paymentInstructions.safeParse(instructions);
+  if (!settings.success || !wallet) throw new Error("Wallet or payment settings unavailable");
+  const paymentConfig = settings.data;
 
   return (
     <div className="space-y-6">
@@ -76,13 +61,13 @@ export default async function DashboardWalletPage() {
           PKR Wallet &amp; Ledger
         </h1>
         <p className="mt-1 text-sm text-arena-muted">
-          1 Coin = 1 PKR. Deposit via Easypaisa or JazzCash with receipt verification, or withdraw tournament winnings.
+          1 Coin = 1 PKR. Deposit via Easypaisa or JazzCash with receipt verification, or withdraw tournament winnings. Manual review within 24 hours. Withdrawal fee is 0 PKR.
         </p>
       </div>
 
       <WalletManager
-        balance={wallet?.balance ?? 0}
-        reservedBalance={wallet?.reserved_balance ?? 0}
+        balance={wallet.balance}
+        reservedBalance={wallet.reserved_balance}
         paymentConfig={paymentConfig}
         deposits={deposits ?? []}
         withdrawals={withdrawals ?? []}

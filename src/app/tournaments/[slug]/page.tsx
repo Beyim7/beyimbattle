@@ -1,10 +1,15 @@
+import { LocalTime } from "@/components/ui/local-time";
+import Link from "next/link";
+import { nextListingChange, registrationLabel } from "@/lib/home-tournaments";
+import { ListingRefresh } from "@/components/tournaments/listing-refresh";
+import { registrationFilter } from "@/lib/my-registrations";
+import { failed } from "@/lib/query-status";
 import { notFound } from "next/navigation";
 import { Calendar, Coins, MapPin, Shield, Trophy, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getViewerContext } from "@/lib/auth";
 import { getPublicStorageUrl } from "@/lib/storage";
 import {
-  formatDatePkt,
   formatPkr,
   getTournamentStatusLabel,
 } from "@/lib/utils";
@@ -40,29 +45,32 @@ export default async function TournamentDetailsPage({
   const supabase = await createClient();
   const viewer = await getViewerContext();
 
-  const { data: tournament } = await supabase
+  const { data: tournament, error: tournamentError } = await supabase
     .from("tournaments")
     .select("*")
     .eq("slug", slug)
     .maybeSingle();
 
+  if (failed("tournament", tournamentError)) throw new Error("Tournament unavailable");
   if (!tournament) {
     notFound();
   }
 
-  const [{ data: participants }, { data: matches }, { data: lobbySlots, error: lobbySlotsError }] = await Promise.all([
+  const [{ data: participants, error: participantError }, { data: matches, error: scheduleError }, { data: lobbySlots, error: lobbySlotsError }] = await Promise.all([
     supabase.rpc("get_tournament_participants", {
       p_tournament_id: tournament.id,
     }),
     supabase
-      .from("matches")
+      .from("public_match_schedule")
       .select("*")
       .eq("tournament_id", tournament.id)
       .order("match_number", { ascending: true }),
     supabase.rpc("get_tournament_slot_availability", { p_tournament_id: tournament.id }),
   ]);
 
+  failed("slot availability", lobbySlotsError);
   let walletBalance = 0;
+  let activeOwner = false;
   let existingReg: {
     id: string;
     registration_status: string;
@@ -78,7 +86,7 @@ export default async function TournamentDetailsPage({
   }[] = [];
 
   if (viewer.user) {
-    const [{ data: wallet }, { data: regs }, { data: myTeams }] =
+    const [{ data: wallet, error: walletError }, { data: regs, error: regError }, { data: myTeams, error: teamError }] =
       await Promise.all([
         supabase
           .from("wallets")
@@ -87,8 +95,9 @@ export default async function TournamentDetailsPage({
           .maybeSingle(),
         supabase
           .from("tournament_registrations")
-          .select("id, registration_status, team_id, paid_amount, slot_number")
+          .select("id, user_id, registration_status, team_id, paid_amount, slot_number")
           .eq("tournament_id", tournament.id)
+          .or(await registrationFilter(supabase,viewer.user.id))
           .in("registration_status", ["pending", "confirmed"]),
         supabase
           .from("teams")
@@ -96,12 +105,14 @@ export default async function TournamentDetailsPage({
           .eq("leader_id", viewer.user.id),
       ]);
 
+    if (failed("registration context", walletError || regError || teamError)) throw new Error("Registration unavailable");
     walletBalance = Math.max(
       0,
       (wallet?.balance ?? 0) - (wallet?.reserved_balance ?? 0)
     );
 
     const activeReg = (regs ?? [])[0] ?? null;
+    activeOwner = activeReg?.user_id === viewer.user.id;
     existingReg = activeReg;
 
     if (myTeams && myTeams.length > 0 && tournament.tournament_type !== "solo") {
@@ -112,13 +123,14 @@ export default async function TournamentDetailsPage({
           )
         )
       );
-      const { data: memberProfiles } =
+      const { data: memberProfiles, error: memberError } =
         memberIds.length > 0
           ? await supabase
               .from("public_profiles")
               .select("id, pubg_uid")
               .in("id", memberIds)
-          : { data: [] };
+          : { data: [], error: null };
+      if (failed("team profiles", memberError)) throw new Error("Team profiles unavailable");
       const uidMap = new Map(
         (memberProfiles ?? []).map((p) => [p.id, Boolean(p.pubg_uid?.trim())])
       );
@@ -139,6 +151,8 @@ export default async function TournamentDetailsPage({
   }
 
   const banner = getPublicStorageUrl("tournament-banners", tournament.banner_url);
+  const rendered = Date.now();
+  const status = registrationLabel(tournament, rendered);
   const prizeDist = Array.isArray(tournament.prize_distribution)
     ? (tournament.prize_distribution as { rank: string; amount: number }[])
     : [];
@@ -148,7 +162,12 @@ export default async function TournamentDetailsPage({
   );
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <main className="tournament-detail mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <ListingRefresh rendered={rendered} at={nextListingChange([tournament], rendered)} />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm font-bold text-brand">
+        <Link href="/tournaments" className="hover:underline">← All tournaments</Link>
+        <a href="#registration" className="flex min-h-11 items-center lg:hidden">Go to registration ↓</a>
+      </div>
       {/* Banner */}
       <div className="arena-panel overflow-hidden rounded">
         {banner ? (
@@ -159,7 +178,7 @@ export default async function TournamentDetailsPage({
             className="max-h-80 w-full object-cover"
           />
         ) : (
-          <div className="border-b border-arena-border bg-gradient-to-r from-brand/15 via-arena-surface to-arena-bg px-6 py-10 sm:px-10">
+          <div className="event-cover border-b border-arena-border bg-gradient-to-r from-brand/15 via-arena-surface to-arena-bg px-6 py-10 sm:px-10">
             <p className="font-mono text-xs font-bold uppercase tracking-[0.25em] text-brand">
               {tournament.season} · {tournament.game}
             </p>
@@ -168,11 +187,8 @@ export default async function TournamentDetailsPage({
 
         <div className="p-6 sm:p-8">
           <div className="flex flex-wrap items-center gap-3">
-            <Badge tone={statusToTone(tournament.status)}>
-              {getTournamentStatusLabel(tournament.status)}
-            </Badge>
-            <Badge tone={statusToTone(tournament.registration_status)}>
-              Registration {tournament.registration_status}
+            <Badge tone={statusToTone(status)}>
+              {status === "full" ? "Full" : getTournamentStatusLabel(status)}
             </Badge>
             <span className="font-mono text-xs uppercase text-arena-muted">
               {tournament.tournament_type} · {tournament.map_name} ·{" "}
@@ -187,7 +203,7 @@ export default async function TournamentDetailsPage({
             {tournament.description}
           </p>
 
-          <div className="mt-6 grid grid-cols-2 gap-4 border-t border-arena-border pt-6 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="event-facts mt-6 grid grid-cols-2 gap-4 border-t border-arena-border pt-6 sm:grid-cols-3 lg:grid-cols-6">
             <div>
               <span className="flex items-center gap-1 text-[11px] uppercase tracking-wider text-arena-muted">
                 <Coins className="h-3.5 w-3.5 text-brand" /> Entry Fee
@@ -227,8 +243,8 @@ export default async function TournamentDetailsPage({
                 <Calendar className="h-3.5 w-3.5 text-brand" /> Registration Window
               </span>
               <span className="mt-1 block text-xs font-semibold text-arena-text">
-                <span className="block">Opens {formatDatePkt(tournament.registration_opens_at)}</span>
-                <span className="mt-1 block">Closes {formatDatePkt(tournament.registration_closes_at)}</span>
+                <span className="block">Opens <LocalTime value={tournament.registration_opens_at} /></span>
+                <span className="mt-1 block">Closes <LocalTime value={tournament.registration_closes_at} /></span>
               </span>
             </div>
             <div>
@@ -236,14 +252,14 @@ export default async function TournamentDetailsPage({
                 <Shield className="h-3.5 w-3.5 text-brand" /> Match Start
               </span>
               <span className="mt-1 block text-xs font-semibold text-arena-text">
-                {formatDatePkt(tournament.tournament_starts_at)}
+                <LocalTime value={tournament.tournament_starts_at} />
               </span>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-3">
+      <div className="detail-sections mt-8 grid gap-8 lg:grid-cols-3">
         <div className="space-y-8 lg:col-span-2">
           {/* Prize Distribution */}
           {prizeDist.length > 0 && (
@@ -286,7 +302,7 @@ export default async function TournamentDetailsPage({
             <h2 className="font-display text-2xl font-bold uppercase tracking-tight">
               Lobby Schedule
             </h2>
-            {!matches || matches.length === 0 ? (
+            {failed("schedule", scheduleError) ? <p role="alert">Schedule temporarily unavailable.</p> : !matches || matches.length === 0 ? (
               <p className="mt-3 text-sm text-arena-muted">
                 Match rooms will be scheduled by tournament marshals prior to start time.
               </p>
@@ -303,8 +319,8 @@ export default async function TournamentDetailsPage({
                       </p>
                       <p className="font-semibold text-arena-text">{m.title}</p>
                       <p className="text-xs text-arena-muted">
-                        Match: {formatDatePkt(m.scheduled_at)} · Room Release:{" "}
-                        {formatDatePkt(m.credentials_release_at)}
+                        Match: <LocalTime value={m.scheduled_at} /> · Room Release:{" "}
+                        <LocalTime value={m.credentials_release_at} />
                       </p>
                     </div>
                     <Badge tone={statusToTone(m.status)}>{m.status}</Badge>
@@ -317,9 +333,9 @@ export default async function TournamentDetailsPage({
           {/* Registered Participants */}
           <section className="arena-panel rounded p-6">
             <h2 className="font-display text-2xl font-bold uppercase tracking-tight">
-              Registered Participants ({participants?.length ?? 0})
+              Registered Participants ({participantError ? "Unavailable" : participants?.length ?? 0})
             </h2>
-            {!participants || participants.length === 0 ? (
+            {failed("participants", participantError) ? <p role="alert">Participants unavailable.</p> : !participants || participants.length === 0 ? (
               <p className="mt-3 text-sm text-arena-muted">
                 No participants have locked a slot yet. Be the first to register!
               </p>
@@ -355,7 +371,7 @@ export default async function TournamentDetailsPage({
         </div>
 
         {/* Sticky Registration Sidebar */}
-        <aside className="space-y-6">
+        <aside id="registration" tabIndex={-1} className="min-w-0 space-y-6">
           <JoinTournamentPanel
             tournament={{
               id: tournament.id,
@@ -366,6 +382,7 @@ export default async function TournamentDetailsPage({
               registration_status: tournament.registration_status,
               registration_opens_at: tournament.registration_opens_at,
               registration_closes_at: tournament.registration_closes_at,
+              tournament_starts_at: tournament.tournament_starts_at,
               slotsRemaining,
             }}
             lobbySlots={lobbySlots ?? []}
@@ -373,7 +390,7 @@ export default async function TournamentDetailsPage({
             isAuthenticated={Boolean(viewer.user)}
             hasPubgUid={Boolean(viewer.profile?.pubg_uid?.trim())}
             walletBalance={walletBalance}
-            existingReg={existingReg}
+            canManage={activeOwner} existingReg={existingReg}
             eligibleTeams={eligibleTeams}
           />
         </aside>

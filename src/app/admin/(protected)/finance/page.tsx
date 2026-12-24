@@ -1,5 +1,6 @@
+import { allRows } from "@/lib/pages";
+import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
-import { getSignedStorageUrl } from "@/lib/storage";
 import { FinanceAdminClient } from "@/components/admin/finance-admin-client";
 
 export const metadata = {
@@ -11,28 +12,31 @@ export const dynamic = "force-dynamic";
 export default async function AdminFinancePage() {
   const supabase = await createClient();
 
-  const [{ data: deposits }, { data: withdrawals }, { data: transactions }, { data: users }] =
+  const [{ data: deposits, error: depositsError }, { data: withdrawals, error: withdrawalsError }, { data: transactions, error: transactionsError }, { data: users, error: usersError }] =
     await Promise.all([
-      supabase
+      allRows((from,to) => supabase
         .from("deposit_requests")
-        .select("*")
+        .select("*", {count:"exact"})
         .order("created_at", { ascending: false })
-        .limit(60),
-      supabase
+        .order("id").range(from,to)),
+      allRows((from,to) => supabase
         .from("withdrawal_requests")
-        .select("*")
+        .select("*", {count:"exact"})
         .order("created_at", { ascending: false })
-        .limit(60),
-      supabase
+        .order("id").range(from,to)),
+      allRows((from,to) => supabase
         .from("wallet_transactions")
-        .select("*")
+        .select("*", {count:"exact"})
         .order("created_at", { ascending: false })
-        .limit(100),
+        .order("id").range(from,to)),
       supabase
         .from("profiles")
         .select("id, username, pubg_player_name")
         .order("username", { ascending: true }),
     ]);
+  if (failed("finance read", depositsError || withdrawalsError || transactionsError || usersError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   const userMap = new Map((users ?? []).map((u) => [u.id, u]));
 
@@ -40,7 +44,7 @@ export default async function AdminFinancePage() {
     (deposits ?? []).map(async (d) => ({
       ...d,
       username: userMap.get(d.user_id)?.username ?? d.user_id.slice(0, 8),
-      receiptSignedUrl: await getSignedStorageUrl("payment-receipts", d.receipt_path, 600),
+      receiptSignedUrl: d.receipt_path ? "/api/admin/receipt?id=" + encodeURIComponent(d.id) : null,
     }))
   );
 

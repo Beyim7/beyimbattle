@@ -1,4 +1,8 @@
 "use client";
+import {authDestination} from "@/lib/auth-destination";
+function destination(){
+  return authDestination(new URLSearchParams(window.location.search).get("next"), "/admin");
+}
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -40,7 +44,7 @@ export function MfaGateClient({
     try {
       const { data, error: listErr } = await supabase.auth.mfa.listFactors();
       if (listErr) {
-        setError(listErr.message);
+        setError("Could not load authenticators. Please refresh.");
         return;
       }
       const verified = (data?.totp ?? []).filter((f) => f.status === "verified");
@@ -68,7 +72,7 @@ export function MfaGateClient({
         friendlyName: friendlyName.trim() || "Primary Authenticator",
       });
       if (enrollErr) {
-        setError(enrollErr.message);
+        setError("Could not register this authenticator. Check the device name and retry.");
         return;
       }
       setEnrollData({
@@ -96,7 +100,7 @@ export function MfaGateClient({
     try {
       const challenge = await supabase.auth.mfa.challenge({ factorId });
       if (challenge.error) {
-        setError(challenge.error.message);
+        setError("Authenticator request failed. Refresh and retry.");
         return;
       }
 
@@ -106,12 +110,12 @@ export function MfaGateClient({
         code: code.trim(),
       });
       if (verify.error) {
-        setError(verify.error.message);
+        setError("Verification failed. Enter a fresh code.");
         return;
       }
 
       // Record MFA challenge audit event on server if configured
-      await fetch("/api/admin/mfa/audit", {
+      const audit = await fetch("/api/admin/mfa/audit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -122,8 +126,9 @@ export function MfaGateClient({
           result: "success",
         }),
       }).catch(() => null);
+      if (!audit?.ok) window.alert("Identity verified, but the audit event could not be recorded. Notify the administrator.");
 
-      router.push("/admin");
+      router.push(destination());
       router.refresh();
     } catch {
       setError("Could not verify the authenticator code. Check your connection and retry.");

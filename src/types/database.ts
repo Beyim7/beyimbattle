@@ -299,6 +299,10 @@ export type Database = {
       }
       match_credentials: {
         Row: {
+          publication: string
+          event_id: string
+          notified: boolean
+          is_update: boolean
           match_id: string
           room_id: string
           room_password: string
@@ -307,6 +311,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          publication?: string
+          event_id?: string
+          notified?: boolean
+          is_update?: boolean
           match_id: string
           room_id: string
           room_password: string
@@ -314,6 +322,10 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          publication?: string
+          event_id?: string
+          notified?: boolean
+          is_update?: boolean
           match_id?: string
           room_id?: string
           room_password?: string
@@ -459,6 +471,10 @@ export type Database = {
       }
       matches: {
         Row: {
+          room_version: string
+          reminder_enabled: boolean
+          room_retry_after: string | null
+          reminded_for: string | null
           created_at: string
           credentials_release_at: string
           id: string
@@ -472,6 +488,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          room_version?: string
+          reminder_enabled?: boolean
+          room_retry_after?: string | null
+          reminded_for?: string | null
           created_at?: string
           credentials_release_at: string
           id?: string
@@ -484,6 +504,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          room_version?: string
+          reminder_enabled?: boolean
+          room_retry_after?: string | null
+          reminded_for?: string | null
           created_at?: string
           credentials_release_at?: string
           id?: string
@@ -507,6 +531,8 @@ export type Database = {
       }
       notifications: {
         Row: {
+          room_match_id: string | null
+          room_event: string | null
           created_at: string
           id: string
           is_read: boolean
@@ -517,6 +543,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          room_match_id?: string | null
+          room_event?: string | null
           created_at?: string
           id?: string
           is_read?: boolean
@@ -526,6 +554,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          room_match_id?: string | null
+          room_event?: string | null
           created_at?: string
           id?: string
           is_read?: boolean
@@ -1175,7 +1205,12 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      // Proposed views in deliverables/public-schedule-review.sql
+      public_match_schedule: {
+        Row: Omit<Database["public"]["Tables"]["matches"]["Row"], "created_at" | "updated_at"> & { tournament_title: string; tournament_slug: string }
+        Relationships: []
+      }
+      public_team_count: { Row: { team_count: number }; Relationships: [] }
     }
     Functions: {
       acquire_admin_mfa_operation: {
@@ -1258,8 +1293,27 @@ export type Database = {
         Returns: Json
       }
       admin_save_tournament: {
-        Args: { p_data: Json; p_id: string }
+        Args: { p_data: Json; p_id: string | null }
         Returns: string
+      }
+      admin_manage_room: {
+        Args: {
+          p_match_id: string
+          p_action: "inspect" | "publish" | "schedule" | "draft" | "revoke" | "reminder"
+          p_version?: string
+          p_room_id?: string
+          p_password?: string
+          p_release?: string
+          p_reminder?: boolean
+        }
+        Returns: {
+          version: string
+          state: "Unavailable" | "Not configured" | "Draft" | "Scheduled" | "Published" | "Revoked"
+          release_at: string
+          reminder: boolean
+          room_id: string | null
+          room_password: string | null
+        }[]
       }
       admin_set_match_credentials: {
         Args: {
@@ -1332,14 +1386,18 @@ export type Database = {
           state: string
         }[]
       }
+      my_room_tournaments: {
+        Args: Record<PropertyKey, never>
+        Returns: { tournament_id: string }[]
+      }
       get_match_room_credentials: {
         Args: { p_match_id: string }
         Returns: {
           match_id: string
           release_at: string
           released: boolean
-          room_id: string
-          room_password: string
+          room_id: string | null
+          room_password: string | null
         }[]
       }
       get_payment_instructions: {

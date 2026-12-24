@@ -1,3 +1,4 @@
+import { failed } from "@/lib/query-status";
 import { requirePlayerContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { TeamsManager } from "@/components/dashboard/teams-manager";
@@ -12,7 +13,7 @@ export default async function DashboardTeamsPage() {
   const viewer = await requirePlayerContext();
   const supabase = await createClient();
 
-  const [{ data: myMemberships }, { data: incomingInvites }] = await Promise.all([
+  const [{ data: myMemberships, error: myMembershipsError }, { data: incomingInvites, error: incomingInvitesError }] = await Promise.all([
     supabase
       .from("team_members")
       .select("team_id, member_role")
@@ -24,10 +25,13 @@ export default async function DashboardTeamsPage() {
       .eq("status", "pending")
       .order("created_at", { ascending: false }),
   ]);
+  if (failed("teams read", myMembershipsError || incomingInvitesError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   const teamIds = (myMemberships ?? []).map((m) => m.team_id);
 
-  const [{ data: teams }, { data: allMembers }, { data: teamRegs }] =
+  const [{ data: teams, error: teamsError }, { data: allMembers, error: allMembersError }, { data: teamRegs, error: teamRegsError }] =
     teamIds.length > 0
       ? await Promise.all([
           supabase.from("teams").select("*").in("id", teamIds),
@@ -41,18 +45,24 @@ export default async function DashboardTeamsPage() {
             .in("team_id", teamIds)
             .order("registered_at", { ascending: false }),
         ])
-      : [{ data: [] }, { data: [] }, { data: [] }];
+      : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
+  if (failed("teams read", teamsError || allMembersError || teamRegsError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   const memberUserIds = Array.from(
     new Set((allMembers ?? []).map((m) => m.user_id))
   );
-  const { data: memberProfiles } =
+  const { data: memberProfiles, error: memberProfilesError } =
     memberUserIds.length > 0
       ? await supabase
           .from("public_profiles")
           .select("id, username, pubg_player_name, pubg_uid")
           .in("id", memberUserIds)
-      : { data: [] };
+      : { data: [], error: null };
+  if (failed("teams read", memberProfilesError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   const profileMap = new Map((memberProfiles ?? []).map((p) => [p.id, p]));
 

@@ -1,3 +1,4 @@
+import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
 import { LeaderboardAdminClient } from "@/components/admin/leaderboard-admin-client";
 
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminLeaderboardPage() {
   const supabase = await createClient();
-  const [{ data: tournaments }, { data: entries }] = await Promise.all([
+  const [{ data: tournaments, error: tournamentsError }, { data: entries, error: entriesError }] = await Promise.all([
     supabase
       .from("tournaments")
       .select("id, title, season, tournament_type")
@@ -20,6 +21,9 @@ export default async function AdminLeaderboardPage() {
       .order("total_points", { ascending: false })
       .limit(100),
   ]);
+  if (failed("leaderboard read", tournamentsError || entriesError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   return (
     <div className="space-y-6">

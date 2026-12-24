@@ -1,5 +1,6 @@
 "use client";
 
+import { SectionNav } from "@/components/layout/section-nav";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -24,9 +25,10 @@ const LINKS = [
 
 export function DashboardNav({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
+  const current = LINKS.find(item => item.href === pathname)?.label ?? "Player dashboard";
 
   return (
-    <nav aria-label="Player dashboard" className="arena-panel flex flex-col gap-1 rounded p-2">
+    <SectionNav key={pathname} label="Player dashboard" current={current}>
       {LINKS.map((item) => {
         const Icon = item.icon;
         const active =
@@ -37,9 +39,10 @@ export function DashboardNav({ isAdmin }: { isAdmin: boolean }) {
         return (
           <Link
             key={item.href}
+            aria-current={active ? "page" : undefined}
             href={item.href}
             className={cn(
-              "flex items-center gap-2.5 rounded px-3 py-2 text-xs font-bold uppercase tracking-wider transition-colors",
+              "flex min-h-11 items-center gap-2.5 rounded px-3 py-2 text-xs font-bold uppercase tracking-wider transition-colors",
               active
                 ? "bg-brand text-brand-dark"
                 : "text-arena-muted hover:bg-arena-elevated hover:text-arena-text"
@@ -60,6 +63,6 @@ export function DashboardNav({ isAdmin }: { isAdmin: boolean }) {
           Admin Control
         </Link>
       )}
-    </nav>
+    </SectionNav>
   );
 }

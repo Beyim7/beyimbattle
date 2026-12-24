@@ -1,3 +1,4 @@
+import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
 import { TournamentsAdminClient } from "@/components/admin/tournaments-admin-client";
 import type { ManualCoinCreditHistory, ManualCoinPlayer, ManualCoinRegistration } from "@/components/admin/manual-tournament-coins";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminTournamentsPage() {
   const supabase = await createClient();
-  const [{ data: tournaments }, { data: regs }, { data: creditRows }] = await Promise.all([
+  const [{ data: tournaments, error: tournamentsError }, { data: regs, error: regsError }, { data: creditRows, error: creditRowsError }] = await Promise.all([
     supabase.from("tournaments").select("*").order("created_at", { ascending: false }),
     supabase.from("tournament_registrations")
       .select("id, tournament_id, user_id, team_id, registration_status, reserved_slots, paid_amount, registered_at, slot_number, teams(id, name)")
@@ -17,14 +18,15 @@ export default async function AdminTournamentsPage() {
     supabase.from("tournament_manual_coin_credits").select("*").order("created_at", { ascending: false }),
   ]);
 
+  if (failed("tournament administration", tournamentsError || regsError || creditRowsError)) throw new Error("Tournament data unavailable");
   const registrationRows = regs ?? [];
   const registrationIds = registrationRows.map((registration) => registration.id);
-  const { data: snapshots } = registrationIds.length > 0
+  const { data: snapshots, error: snapshotsError } = registrationIds.length > 0
     ? await supabase.from("tournament_registration_roster_snapshots")
         .select("id, registration_id, attempt_number")
         .in("registration_id", registrationIds)
         .order("attempt_number", { ascending: false })
-    : { data: [] };
+    : { data: [], error: null };
   const latestSnapshotByRegistration = new Map<string, string>();
   for (const snapshot of snapshots ?? []) {
     if (!latestSnapshotByRegistration.has(snapshot.registration_id)) {
@@ -32,11 +34,11 @@ export default async function AdminTournamentsPage() {
     }
   }
   const snapshotIds = Array.from(latestSnapshotByRegistration.values());
-  const { data: snapshotMembers } = snapshotIds.length > 0
+  const { data: snapshotMembers, error: snapshotMembersError } = snapshotIds.length > 0
     ? await supabase.from("tournament_registration_roster_snapshot_members")
         .select("snapshot_id, user_id, roster_role")
         .in("snapshot_id", snapshotIds)
-    : { data: [] };
+    : { data: [], error: null };
   const membersBySnapshot = new Map<string, { user_id: string; roster_role: string }[]>();
   for (const member of snapshotMembers ?? []) {
     const members = membersBySnapshot.get(member.snapshot_id) ?? [];
@@ -49,23 +51,24 @@ export default async function AdminTournamentsPage() {
     ...(snapshotMembers ?? []).map((member) => member.user_id),
     ...(creditRows ?? []).map((credit) => credit.recipient_user_id),
   ]));
-  const { data: profiles } = userIds.length > 0
-    ? await supabase.from("profiles").select("id, username, pubg_player_name, pubg_uid").in("id", userIds)
-    : { data: [] };
+  const { data: profiles, error: profilesError } = userIds.length > 0
+    ? await supabase.from("profiles").select("id, full_name, username, pubg_player_name, pubg_uid").in("id", userIds)
+    : { data: [], error: null };
   const profileMap = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
   const creditTransactionIds = Array.from(new Set((creditRows ?? []).map((credit) => credit.wallet_transaction_id)));
-  const [{ data: creditTransactions }, { data: wallets }] = await Promise.all([
+  const [{ data: creditTransactions, error: creditTransactionsError }, { data: wallets, error: walletsError }] = await Promise.all([
     creditTransactionIds.length > 0
       ? supabase.from("wallet_transactions").select("id, reference, status, created_at").in("id", creditTransactionIds)
-      : { data: [] },
+      : { data: [], error: null },
     userIds.length > 0
       ? supabase.from("wallets").select("user_id, balance").in("user_id", userIds)
-      : { data: [] },
+      : { data: [], error: null },
   ]);
+  if (failed("recipient data", snapshotsError || snapshotMembersError || profilesError || creditTransactionsError || walletsError)) throw new Error("Recipient data unavailable");
   const transactionsById = new Map((creditTransactions ?? []).map((transaction) => [transaction.id, transaction]));
   const walletBalancesByUser = Object.fromEntries((wallets ?? []).map((wallet) => [wallet.user_id, wallet.balance]));
 
-  const confirmedByTournament: Record<string, { userId: string; label: string }[]> = {};
+  const confirmedByTournament: Record<string, { userId: string; label: string; uid: string; username: string; name: string }[]> = {};
   const slotRegistrationsByTournament: Record<string, { registrationId: string; label: string; registrationStatus: string; slotNumber: number | null }[]> = {};
   const registrationsByTournament: Record<string, ManualCoinRegistration[]> = {};
   const playersByTournament: Record<string, ManualCoinPlayer[]> = {};
@@ -84,7 +87,10 @@ export default async function AdminTournamentsPage() {
     });
     if (registration.registration_status === "confirmed") {
       confirmedByTournament[registration.tournament_id] ??= [];
-      confirmedByTournament[registration.tournament_id].push({ userId: registration.user_id, label });
+      confirmedByTournament[registration.tournament_id].push({
+        userId: registration.user_id, label, uid: profile?.pubg_uid || "Unavailable",
+        name: profile?.full_name || profile?.pubg_player_name || label, username: profile?.username || "",
+      });
     }
 
     const common = {

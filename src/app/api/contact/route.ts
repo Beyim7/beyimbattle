@@ -31,7 +31,8 @@ export async function POST(request: Request) {
   });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    console.error("Contact request failed", error.code);
+    return NextResponse.json({ error: "Message could not be sent. Please retry later." }, { status: 503 });
   }
 
   return NextResponse.json({ id: data, ok: true });

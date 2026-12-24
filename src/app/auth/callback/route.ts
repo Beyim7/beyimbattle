@@ -1,17 +1,11 @@
+import { authDestination } from "@/lib/auth-destination";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-
-function sanitizeNext(raw: string | null): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
-    return "/dashboard";
-  }
-  return raw;
-}
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = sanitizeNext(searchParams.get("next"));
+  const next = authDestination(searchParams.get("next"));
 
   if (code) {
     const supabase = await createClient();
@@ -36,15 +30,17 @@ export async function GET(request: Request) {
         return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`);
       }
 
+      if (next === "/reset-password") return NextResponse.redirect(`${origin}/reset-password`);
       if (user) {
-        const { data: profile } = await supabase
+        const { data: profile, error: profileError } = await supabase
           .from("profiles")
           .select("profile_complete")
           .eq("id", user.id)
           .maybeSingle();
 
+        if (profileError) return NextResponse.redirect(origin + "/dashboard");
         if (!profile || !profile.profile_complete) {
-          return NextResponse.redirect(`${origin}/onboarding`);
+          return NextResponse.redirect(`${origin}/onboarding?next=${encodeURIComponent(next)}`);
         }
 
         const { data: roles } = await supabase
@@ -58,7 +54,7 @@ export async function GET(request: Request) {
           const { data: aal } =
             await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
           if (aal?.currentLevel !== "aal2") {
-            return NextResponse.redirect(`${origin}/admin/mfa`);
+            return NextResponse.redirect(`${origin}/admin/mfa?next=${encodeURIComponent(next)}`);
           }
         }
       }

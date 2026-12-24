@@ -1,3 +1,4 @@
+import { epoch } from "./timezone";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -11,52 +12,15 @@ export function formatPkr(amount: number | string | null | undefined): string {
   return `PKR ${safe.toLocaleString("en-PK")}`;
 }
 
-const PKT_OFFSET_MINUTES = 5 * 60;
-const PKT_INPUT_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
-
-/** Interpret a date/time form value as Pakistan Standard Time (UTC+05:00). */
-export function pktInputToEpoch(value: string): number | null {
-  const match = PKT_INPUT_PATTERN.exec(value);
-  if (!match) return null;
-  const [, yearText, monthText, dayText, hourText, minuteText] = match;
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  const hour = Number(hourText);
-  const minute = Number(minuteText);
-  const utcMillis = Date.UTC(year, month - 1, day, hour, minute) - PKT_OFFSET_MINUTES * 60_000;
-  const wallClock = new Date(utcMillis + PKT_OFFSET_MINUTES * 60_000);
-  if (wallClock.getUTCFullYear() !== year || wallClock.getUTCMonth() !== month - 1
-      || wallClock.getUTCDate() !== day || wallClock.getUTCHours() !== hour
-      || wallClock.getUTCMinutes() !== minute) return null;
-  return utcMillis;
-}
-
-/** Convert an ISO timestamp to the wall-clock representation used by PKT form controls. */
-export function isoToPktInputValue(value: string | Date | null | undefined): string {
-  if (!value) return "";
-  const instant = value instanceof Date ? value.getTime() : new Date(value).getTime();
-  if (!Number.isFinite(instant)) return "";
-  const pkt = new Date(instant + PKT_OFFSET_MINUTES * 60_000);
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${pkt.getUTCFullYear()}-${pad(pkt.getUTCMonth() + 1)}-${pad(pkt.getUTCDate())}T${pad(pkt.getUTCHours())}:${pad(pkt.getUTCMinutes())}`;
-}
-
-/** Convert a PKT wall-clock form value back to the canonical UTC ISO timestamp. */
-export function pktInputToIso(value: string): string {
-  const instant = pktInputToEpoch(value);
-  return instant === null ? "" : new Date(instant).toISOString();
-}
-
-export interface PktTimeParts {
+export interface TimeParts {
   date: string;
   hour: string;
   minute: string;
   meridiem: "AM" | "PM";
 }
 
-/** Convert the form's canonical 24-hour PKT wall clock to accessible 12-hour controls. */
-export function pktWallClockTo12HourParts(value: string): PktTimeParts {
+/** Convert the form's canonical 24-hour wall clock to accessible 12-hour controls. */
+export function wallClockTo12HourParts(value: string): TimeParts {
   const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(value);
   if (!match) return { date: "", hour: "12", minute: "00", meridiem: "AM" };
   const hour24 = Number(match[2]);
@@ -71,7 +35,7 @@ export function pktWallClockTo12HourParts(value: string): PktTimeParts {
 }
 
 /** Rebuild the canonical wall clock from the date, 12-hour time and explicit AM/PM selection. */
-export function pkt12HourPartsToWallClock(
+export function hourPartsToWallClock(
   date: string,
   hour: string,
   minute: string,
@@ -88,32 +52,16 @@ export function pkt12HourPartsToWallClock(
 }
 
 export function isValidTournamentEventOrder(opensAt: string, closesAt: string, startsAt: string): boolean {
-  const opens = pktInputToEpoch(opensAt);
-  const closes = pktInputToEpoch(closesAt);
-  const starts = pktInputToEpoch(startsAt);
-  return opens !== null && closes !== null && starts !== null && opens < closes && closes <= starts;
+  const opens = epoch(opensAt);
+  const closes = epoch(closesAt);
+  const starts = epoch(startsAt);
+  return opens < closes && closes <= starts;
 }
 
 export function isValidMatchEventOrder(matchStartsAt: string, credentialsReleaseAt: string): boolean {
-  const starts = pktInputToEpoch(matchStartsAt);
-  const release = pktInputToEpoch(credentialsReleaseAt);
-  return starts !== null && release !== null && release <= starts;
-}
-
-export function formatDatePkt(dateStr: string | Date | null | undefined): string {
-  if (!dateStr) return "TBD";
-  const d = typeof dateStr === "string" ? new Date(dateStr) : dateStr;
-  if (Number.isNaN(d.getTime())) return "TBD";
-  const formatted = new Intl.DateTimeFormat("en-PK", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "Asia/Karachi",
-  }).format(d).replace(/\b(am|pm)\b/i, (meridiem) => meridiem.toUpperCase());
-  return `${formatted} PKT`;
+  const starts = epoch(matchStartsAt);
+  const release = epoch(credentialsReleaseAt);
+  return release <= starts;
 }
 
 export function slugify(input: string): string {

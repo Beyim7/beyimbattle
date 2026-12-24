@@ -1,10 +1,13 @@
 "use client";
+import { LocalTime } from "@/components/ui/local-time";
+import { requestError } from "@/lib/query-status";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowDownLeft, ArrowUpRight, History } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { depositRequestSchema, withdrawalRequestSchema } from "@/lib/validations";
-import { formatDatePkt, formatPkr } from "@/lib/utils";
+import { formatPkr } from "@/lib/utils";
 import { Badge, statusToTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { createSubmissionLock } from "@/lib/loading/submission-lock";
@@ -44,6 +47,8 @@ export function WalletManager({
   const router = useRouter();
 
   const available = Math.max(0, balance - reservedBalance);
+  const [panel, setPanel] = useState<"deposit" | "withdraw" | "history">("deposit");
+  const feedback = useRef<HTMLDivElement>(null);
 
   // Deposit state
   const [depAmount, setDepAmount] = useState("");
@@ -57,9 +62,17 @@ export function WalletManager({
   const [wdMethod, setWdMethod] = useState<"easypaisa" | "jazzcash">("easypaisa");
   const [wdRecipient, setWdRecipient] = useState("");
 
-  const [loading, setLoading] = useState(false);
+  const [action, setLoading] = useState<false | "deposit" | "withdraw">(false);
+  const loading = Boolean(action);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const receipt = useRef<{file:File;path:string}|null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  useEffect(() => {
+    if ((error || message) && window.matchMedia("(max-width: 767px)").matches) {
+      feedback.current?.scrollIntoView({block:"nearest"});
+    }
+  }, [error,message]);
   const [receiptStatus, setReceiptStatus] = useState<"idle" | "uploading" | "submitting" | "failed" | "complete">("idle");
 
   async function handleDepositSubmit(e: React.FormEvent) {
@@ -77,38 +90,45 @@ export function WalletManager({
       setError(parsed.error.issues[0]?.message ?? "Invalid deposit form.");
       return;
     }
+    if (!paymentConfig.deposits_enabled || parsed.data.amount < paymentConfig.min_deposit || parsed.data.amount > paymentConfig.max_deposit) {
+      setError("Check the current deposit limits and availability.");
+      return;
+    }
     if (!receiptFile) {
       setError("Upload your payment receipt screenshot or PDF.");
       return;
     }
 
     if (!submissionLock.current.acquire()) return;
-    setLoading(true);
+    setLoading("deposit");
     setReceiptStatus("uploading");
     try {
+      if (receipt.current?.file !== receiptFile) {
       const fd = new FormData();
       fd.append("kind", "receipt");
       fd.append("file", receiptFile);
       const up = await fetch("/api/upload", { method: "POST", body: fd });
       const upJson = await up.json();
-      if (!up.ok) {
+      if (!up.ok || typeof upJson?.path !== "string" || !upJson.path) {
         setReceiptStatus("failed");
-        setError(upJson.error || "Receipt upload failed.");
+        setError(upJson?.error || "Receipt upload failed.");
         return;
       }
 
+      receipt.current = {file:receiptFile,path:upJson.path};
+      }
       setReceiptStatus("submitting");
       const { error: rpcErr } = await supabase.rpc("wallet_create_deposit", {
         p_amount: parsed.data.amount,
         p_method: parsed.data.payment_method,
         p_sender_reference: parsed.data.sender_reference,
         p_transaction_reference: parsed.data.transaction_reference,
-        p_receipt_path: upJson.path,
+        p_receipt_path: receipt.current.path,
       });
 
       if (rpcErr) {
         setReceiptStatus("failed");
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
 
@@ -116,7 +136,9 @@ export function WalletManager({
       setDepAmount("");
       setSenderRef("");
       setTxRef("");
+      receipt.current=null;
       setReceiptFile(null);
+      if (fileInput.current) fileInput.current.value = "";
       setMessage("Deposit submitted! Funds will be credited after admin receipt verification.");
       router.refresh();
     } catch {
@@ -144,8 +166,12 @@ export function WalletManager({
       return;
     }
 
+    if (!paymentConfig.withdrawals_enabled || parsed.data.amount < paymentConfig.min_withdrawal || parsed.data.amount > Math.min(available, paymentConfig.max_withdrawal)) {
+      setError("Check the withdrawal limits and available balance.");
+      return;
+    }
     if (!submissionLock.current.acquire()) return;
-    setLoading(true);
+    setLoading("withdraw");
     try {
       const { error: rpcErr } = await supabase.rpc("wallet_create_withdrawal", {
         p_amount: parsed.data.amount,
@@ -153,7 +179,7 @@ export function WalletManager({
         p_recipient_details: parsed.data.recipient_details,
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
 
@@ -170,7 +196,7 @@ export function WalletManager({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="wallet-screen space-y-6" data-panel={panel}>
       {/* Wallet Balances */}
       <div className="wallet-balance-strip grid gap-4 sm:grid-cols-3">
         <div className="arena-panel rounded p-5">
@@ -199,6 +225,19 @@ export function WalletManager({
         </div>
       </div>
 
+      <div role="group" aria-label="Wallet actions" className="mobile-switch md:hidden">
+        {([
+          ["deposit","Deposit",ArrowDownLeft],
+          ["withdraw","Withdraw",ArrowUpRight],
+          ["history","History",History],
+        ] as const).map(([key,label,Icon]) => (
+          <button key={key} type="button" aria-pressed={panel===key} disabled={loading}
+            onClick={() => {setPanel(key); setError(""); setMessage("");}}>
+            <Icon aria-hidden className="size-4" />{label}
+          </button>
+        ))}
+      </div>
+      <div ref={feedback} className="empty:hidden">
       {error && (
         <div role="alert" className="rounded border border-arena-borderStrong bg-arena-elevated px-4 py-3 text-xs text-arena-text">
           {error}
@@ -210,8 +249,9 @@ export function WalletManager({
         </div>
       )}
 
-      {/* Deposit & Withdrawal Forms */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      </div>
+      {/* Keep both forms mounted so switching tabs never discards a selected receipt. */}
+      <div className="wallet-forms grid gap-6 lg:grid-cols-2">
         {/* Deposit */}
         <section className="arena-panel rounded p-5">
           <h2 className="font-display text-2xl font-bold uppercase">
@@ -269,6 +309,7 @@ export function WalletManager({
                   <Input
                     id="dep-amount"
                     type="number"
+                    inputMode="numeric"
                     min={paymentConfig.min_deposit}
                     max={paymentConfig.max_deposit}
                     step={1}
@@ -310,6 +351,8 @@ export function WalletManager({
               <div>
                 <Label htmlFor="dep-receipt">Payment Receipt (PNG/JPG/WEBP/PDF, max 5MB)</Label>
                 <Input
+                  ref={fileInput}
+                  disabled={loading}
                   id="dep-receipt"
                   type="file"
                   required
@@ -318,8 +361,8 @@ export function WalletManager({
                 />
               </div>
 
-              <Button type="submit" variant="primary" className="w-full" disabled={loading} loading={loading}>
-                {loading ? "Uploading receipt..." : "Submit Deposit Request"}
+              <Button type="submit" variant="primary" className="w-full" disabled={loading} loading={action === "deposit"}>
+                {action === "deposit" ? "Submitting deposit..." : "Submit Deposit Request"}
               </Button>
             </form>
           )}
@@ -361,6 +404,7 @@ export function WalletManager({
                   <Input
                     id="wd-amount"
                     type="number"
+                    inputMode="numeric"
                     min={paymentConfig.min_withdrawal}
                     max={Math.min(available, paymentConfig.max_withdrawal)}
                     step={1}
@@ -387,9 +431,9 @@ export function WalletManager({
                 type="submit"
                 variant="secondary"
                 className="w-full"
-                disabled={loading || available < paymentConfig.min_withdrawal} loading={loading}
+                disabled={loading || available < paymentConfig.min_withdrawal} loading={action === "withdraw"}
               >
-                {loading ? "Processing..." : "Request Withdrawal"}
+                {action === "withdraw" ? "Processing..." : "Request Withdrawal"}
               </Button>
             </form>
           )}
@@ -397,7 +441,7 @@ export function WalletManager({
       </div>
 
       {/* Deposit & Withdrawal Requests */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="wallet-requests grid gap-6 lg:grid-cols-2">
         <section className="arena-panel rounded p-5">
           <h3 className="font-display text-xl font-bold uppercase">
             Deposit Requests
@@ -416,7 +460,7 @@ export function WalletManager({
                       {formatPkr(d.amount)} · {d.payment_method.toUpperCase()}
                     </p>
                     <p className="font-mono text-arena-muted">
-                      Ref: {d.transaction_reference} · {formatDatePkt(d.created_at)}
+                      Ref: {d.transaction_reference} · <LocalTime value={d.created_at} />
                     </p>
                     {d.admin_note && (
                       <p className="text-arena-muted">Note: {d.admin_note}</p>
@@ -465,7 +509,7 @@ export function WalletManager({
       </div>
 
       {/* Compact transaction cards for narrow screens */}
-      <section className="wallet-ledger-mobile" aria-label="Transaction history">
+      <section className="wallet-ledger-mobile md:hidden" aria-label="Transaction history">
         <h3 className="font-display text-lg font-semibold tracking-tight">Transaction history</h3>
         {transactions.length === 0 ? (
           <p className="rounded border border-arena-border bg-arena-surface p-4 text-sm text-arena-muted">No ledger entries recorded yet.</p>
@@ -476,7 +520,7 @@ export function WalletManager({
                 <div className="min-w-0">
                   <p className="font-medium text-arena-text">{tx.transaction_type.replace("_", " ")}</p>
                   <p className="mt-1 break-words text-sm text-arena-muted">{tx.description}</p>
-                  <p className="mt-2 text-xs text-arena-muted">{formatDatePkt(tx.created_at)}</p>
+                  <p className="mt-2 text-xs text-arena-muted"><LocalTime value={tx.created_at} /></p>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-mono font-semibold text-brand">{formatPkr(tx.amount)}</p>
@@ -492,7 +536,7 @@ export function WalletManager({
       </section>
 
       {/* Immutable Ledger */}
-      <section className="wallet-ledger-desktop arena-panel overflow-x-auto rounded p-5">
+      <section className="wallet-ledger-desktop hidden md:block arena-panel overflow-x-auto rounded p-5">
         <h3 className="mb-3 font-display text-xl font-bold uppercase">
           Transaction Ledger
         </h3>
@@ -514,7 +558,7 @@ export function WalletManager({
               {transactions.map((tx) => (
                 <tr key={tx.id}>
                   <td className="px-3 py-2.5 font-mono text-arena-muted">
-                    {formatDatePkt(tx.created_at)}
+                    <LocalTime value={tx.created_at} />
                   </td>
                   <td className="px-3 py-2.5 font-bold uppercase">
                     {tx.transaction_type.replace("_", " ")}

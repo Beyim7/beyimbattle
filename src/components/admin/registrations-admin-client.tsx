@@ -1,9 +1,11 @@
 "use client";
+import { LocalTime } from "@/components/ui/local-time";
+import { requestError } from "@/lib/query-status";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { formatDatePkt, formatPkr } from "@/lib/utils";
+import { formatPkr } from "@/lib/utils";
 import { Badge, statusToTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -43,7 +45,7 @@ export function RegistrationsAdminClient({
         p_status: status,
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setMessage(`Registration marked ${status}.`);
@@ -98,7 +100,7 @@ export function RegistrationsAdminClient({
                   {r.paid_amount > 0 ? formatPkr(r.paid_amount) : "FREE"}
                 </td>
                 <td className="px-4 py-3 font-mono text-arena-muted">
-                  {formatDatePkt(r.registered_at)}
+                  <LocalTime value={r.registered_at} />
                 </td>
                 <td className="px-4 py-3">
                   <Badge tone={statusToTone(r.registration_status)}>
@@ -107,7 +109,7 @@ export function RegistrationsAdminClient({
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-1.5">
-                    {r.registration_status !== "confirmed" && (
+                    {r.registration_status === "pending" && (
                       <Button
                         size="sm"
                         variant="primary"
@@ -117,7 +119,7 @@ export function RegistrationsAdminClient({
                         Approve
                       </Button>
                     )}
-                    {r.registration_status !== "rejected" && (
+                    {["pending","confirmed"].includes(r.registration_status) && (
                       <Button
                         size="sm"
                         variant="danger"
@@ -127,7 +129,7 @@ export function RegistrationsAdminClient({
                         Reject
                       </Button>
                     )}
-                    {r.registration_status !== "cancelled" && (
+                    {["pending","confirmed"].includes(r.registration_status) && (
                       <Button
                         size="sm"
                         variant="secondary"
@@ -165,12 +167,12 @@ export function RegistrationsAdminClient({
             <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-arena-border pt-3 text-sm">
               <div><dt className="text-xs text-arena-muted">Slots</dt><dd className="mt-0.5 font-mono">{r.reserved_slots}</dd></div>
               <div><dt className="text-xs text-arena-muted">Paid</dt><dd className="mt-0.5 font-mono text-brand">{r.paid_amount > 0 ? formatPkr(r.paid_amount) : "FREE"}</dd></div>
-              <div><dt className="text-xs text-arena-muted">Submitted</dt><dd className="mt-0.5 text-xs text-arena-text">{formatDatePkt(r.registered_at)}</dd></div>
+              <div><dt className="text-xs text-arena-muted">Submitted</dt><dd className="mt-0.5 text-xs text-arena-text"><LocalTime value={r.registered_at} /></dd></div>
             </dl>
             <div className="mt-3 flex flex-wrap gap-2 border-t border-arena-border pt-3">
-              {r.registration_status !== "confirmed" && <Button size="sm" variant="primary" disabled={loading} loading={loading} onClick={() => setStatus(r.id, "confirmed")}>Approve</Button>}
-              {r.registration_status !== "rejected" && <Button size="sm" variant="danger" disabled={loading} loading={loading} onClick={() => setStatus(r.id, "rejected")}>Reject</Button>}
-              {r.registration_status !== "cancelled" && <Button size="sm" variant="secondary" disabled={loading} loading={loading} onClick={() => setStatus(r.id, "cancelled")}>Cancel</Button>}
+              {r.registration_status === "pending" && <Button size="sm" variant="primary" disabled={loading} loading={loading} onClick={() => setStatus(r.id, "confirmed")}>Approve</Button>}
+              {["pending","confirmed"].includes(r.registration_status) && <Button size="sm" variant="danger" disabled={loading} loading={loading} onClick={() => setStatus(r.id, "rejected")}>Reject</Button>}
+              {["pending","confirmed"].includes(r.registration_status) && <Button size="sm" variant="secondary" disabled={loading} loading={loading} onClick={() => setStatus(r.id, "cancelled")}>Cancel</Button>}
             </div>
           </li>
         ))}

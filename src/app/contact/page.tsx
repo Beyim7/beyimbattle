@@ -1,3 +1,4 @@
+import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
 import { ContactForm } from "@/components/contact/contact-form";
 
@@ -9,12 +10,13 @@ export const dynamic = "force-dynamic";
 
 export default async function ContactPage() {
   const supabase = await createClient();
-  const { data: settings } = await supabase
+  const { data: settings, error } = await supabase
     .from("platform_settings")
-    .select("support_email, support_phone, location_label, discord_url")
+    .select("support_email, support_phone, location_label")
     .eq("id", true)
     .maybeSingle();
 
+  const unavailable = failed("support details", error);
   return (
     <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
       <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">
@@ -28,7 +30,8 @@ export default async function ContactPage() {
       </p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-3">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+          {unavailable && <p role="alert">Support details unavailable. Please use the form.</p>}
           <div className="arena-panel rounded p-5">
             <p className="text-xs font-bold uppercase tracking-wider text-arena-muted">
               Headquarters
@@ -42,7 +45,7 @@ export default async function ContactPage() {
               Support Email
             </p>
             <p className="mt-1 font-mono text-sm text-arena-text">
-              {settings?.support_email ?? "support@beyimbattlezone.pk"}
+              {settings?.support_email || "Use the contact form"}
             </p>
           </div>
           <div className="arena-panel rounded p-5">
@@ -50,7 +53,7 @@ export default async function ContactPage() {
               Support Desk
             </p>
             <p className="mt-1 font-mono text-sm text-arena-text">
-              {settings?.support_phone ?? "+92 300 0000000"}
+              {settings?.support_phone || "Use the contact form"}
             </p>
           </div>
         </div>

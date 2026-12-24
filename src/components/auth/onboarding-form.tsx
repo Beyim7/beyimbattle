@@ -1,4 +1,9 @@
 "use client";
+import {authDestination} from "@/lib/auth-destination";
+function destination(){
+  return authDestination(new URLSearchParams(window.location.search).get("next"), "/dashboard");
+}
+import { requestError } from "@/lib/query-status";
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -44,7 +49,7 @@ export function OnboardingForm() {
       });
 
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
 
@@ -52,18 +57,24 @@ export function OnboardingForm() {
         const {
           data: { user },
         } = await supabase.auth.getUser();
-        if (user) {
-          await supabase
-            .from("profiles")
-            .update({
-              pubg_player_name: pubgPlayerName.trim() || null,
-              pubg_uid: pubgUid.trim() || null,
-            })
-            .eq("id", user.id);
+        if (!user) {
+          setError("Please sign back in to complete your profile.");
+          return;
+        }
+        const { error: profileError } = await supabase
+          .from("profiles")
+          .update({
+            pubg_player_name: pubgPlayerName.trim() || null,
+            pubg_uid: pubgUid.trim() || null,
+          })
+          .eq("id", user.id).select("id").single();
+        if (profileError) {
+          setError("Username saved. Your game details could not be saved. Update them in dashboard settings.");
+          return;
         }
       }
 
-      router.push("/dashboard");
+      router.push(destination());
       router.refresh();
     } catch {
       setError("The request could not be completed. Check your connection and retry.");

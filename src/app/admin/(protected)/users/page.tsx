@@ -1,3 +1,4 @@
+import { failed } from "@/lib/query-status";
 import { requireAdminContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { UsersAdminClient } from "@/components/admin/users-admin-client";
@@ -12,7 +13,7 @@ export default async function AdminUsersPage() {
   const viewer = await requireAdminContext();
   const supabase = await createClient();
 
-  const [{ data: profiles }, { data: roles }, { data: wallets }, { data: teams }, { data: members }] =
+  const [{ data: profiles, error: profilesError }, { data: roles, error: rolesError }, { data: wallets, error: walletsError }, { data: teams, error: teamsError }, { data: members, error: membersError }] =
     await Promise.all([
       supabase.from("profiles").select("*").order("created_at", { ascending: false }),
       supabase.from("user_roles").select("user_id, role"),
@@ -20,6 +21,9 @@ export default async function AdminUsersPage() {
       supabase.from("teams").select("*").order("created_at", { ascending: false }),
       supabase.from("team_members").select("team_id, user_id, member_role"),
     ]);
+  if (failed("users read", profilesError || rolesError || walletsError || teamsError || membersError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   const roleMap = new Map<string, string>();
   for (const r of roles ?? []) {

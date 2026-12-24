@@ -1,4 +1,5 @@
 "use client";
+import { requestError } from "@/lib/query-status";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -46,7 +47,7 @@ export function LeaderboardAdminClient({
         { p_tournament_id: selectedTourId }
       );
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setMessage("Leaderboard recalculated from verified match results.");
@@ -73,7 +74,7 @@ export function LeaderboardAdminClient({
         { p_entry_id: entryId, p_achievements: list }
       );
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setMessage("Achievements updated.");

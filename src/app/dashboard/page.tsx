@@ -1,14 +1,16 @@
+import { LocalTime } from "@/components/ui/local-time";
+import { RoomNotificationLink } from "@/components/dashboard/room-notification-link";
+import { failed } from "@/lib/query-status";
 import Link from "next/link";
 import { requirePlayerContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getSignedStorageUrl } from "@/lib/storage";
 import {
-  formatDatePkt,
   formatPkr,
   getTournamentStatusLabel,
 } from "@/lib/utils";
 import { Badge, statusToTone } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = {
   title: "Player Dashboard",
@@ -25,29 +27,33 @@ export default async function DashboardOverviewPage({
   const params = await searchParams;
   const supabase = await createClient();
 
+  const { data: myTeams, error: myTeamsError } = await supabase.from("team_members")
+    .select("team_id").eq("user_id", viewer.user.id);
+  if (failed("dashboard teams", myTeamsError)) throw new Error("Teams unavailable");
+  const ids = (myTeams ?? []).map(row => row.team_id);
+  const filter = "user_id.eq." + viewer.user.id + (ids.length ? ",team_id.in.(" + ids.join(",") + ")" : "");
   const [
     avatarSignedUrl,
-    { data: wallet },
-    { data: myTeams },
-    { data: registrations },
-    { data: results },
-    { data: transactions },
-    { data: notifications },
+    { data: wallet, error: walletError },
+
+    { data: registrations, count: joinedCount, error: registrationsError },
+    { data: results, error: resultsError },
+    { data: transactions, error: transactionsError },
+    { data: notifications, error: notificationsError },
   ] = await Promise.all([
     getSignedStorageUrl("profile-images", viewer.profile.avatar_url),
     supabase
       .from("wallets")
       .select("*")
       .eq("user_id", viewer.user.id)
-      .maybeSingle(),
-    supabase
-      .from("team_members")
-      .select("member_role, teams(id, name)")
-      .eq("user_id", viewer.user.id),
+      .single(),
+
     supabase
       .from("tournament_registrations")
-      .select("*, tournaments(id, title, slug, status, tournament_type, tournament_starts_at)")
-      .order("registered_at", { ascending: false })
+      .select("*, tournaments(id, title, slug, status, tournament_type, tournament_starts_at)", {count:"exact"})
+      .in("registration_status",["pending","confirmed"])
+      .or(filter)
+    .order("registered_at", { ascending: false })
       .limit(6),
     supabase
       .from("match_results")
@@ -69,6 +75,9 @@ export default async function DashboardOverviewPage({
       .order("created_at", { ascending: false })
       .limit(5),
   ]);
+  if (failed("dashboard read", walletError || registrationsError || resultsError || transactionsError || notificationsError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   const balance = wallet?.balance ?? 0;
   const reserved = wallet?.reserved_balance ?? 0;
@@ -83,7 +92,7 @@ export default async function DashboardOverviewPage({
       )}
 
       {/* Profile Header */}
-      <section className="arena-panel flex flex-wrap items-center justify-between gap-4 rounded p-6">
+      <section className="player-id arena-panel flex flex-wrap items-center justify-between gap-4 rounded p-6">
         <div className="flex items-center gap-4">
           {avatarSignedUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -114,22 +123,18 @@ export default async function DashboardOverviewPage({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Link href="/dashboard/settings">
-            <Button variant="secondary" size="sm">
+          <Link href="/dashboard/settings" className={buttonVariants({ variant: "secondary", size: "sm" })}>
               Edit Profile
-            </Button>
-          </Link>
-          <Link href="/tournaments">
-            <Button variant="primary" size="sm">
+            </Link>
+          <Link href="/tournaments" className={buttonVariants({ variant: "primary", size: "sm" })}>
               Join Tournament
-            </Button>
-          </Link>
+            </Link>
         </div>
       </section>
 
       {/* KPI Strip */}
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="arena-panel rounded p-5">
+      <section className="hub-stats grid gap-4 sm:grid-cols-3">
+        <Link href="/dashboard/wallet" className="arena-panel rounded p-5">
           <p className="text-[11px] font-bold uppercase tracking-wider text-arena-muted">
             Available Balance
           </p>
@@ -139,20 +144,20 @@ export default async function DashboardOverviewPage({
           <p className="mt-1 font-mono text-xs text-arena-muted">
             Reserved: {formatPkr(reserved)}
           </p>
-        </div>
+        </Link>
 
         <div className="arena-panel rounded p-5">
           <p className="text-[11px] font-bold uppercase tracking-wider text-arena-muted">
             Joined Tournaments
           </p>
           <p className="mt-1 font-display text-3xl font-black text-arena-text">
-            {registrations?.length ?? 0}
+            {joinedCount ?? 0}
           </p>
           <Link
             href="/dashboard/tournaments"
             className="mt-1 inline-block text-xs font-semibold text-brand hover:underline"
           >
-            View lobbies &amp; room IDs →
+            View rooms →
           </Link>
         </div>
 
@@ -217,10 +222,10 @@ export default async function DashboardOverviewPage({
                       )}
                       <span className="text-xs text-arena-muted">
                         {t ? getTournamentStatusLabel(t.status) : ""} ·{" "}
-                        {t ? formatDatePkt(t.tournament_starts_at) : ""}
+                        {t ? <LocalTime value={t.tournament_starts_at} /> : ""}
                       </span>
                     </div>
-                    <Badge tone={statusToTone(reg.registration_status)}>
+                    <Badge className="shrink-0 whitespace-nowrap" tone={statusToTone(reg.registration_status)}>
                       {reg.registration_status}
                     </Badge>
                   </li>
@@ -342,6 +347,7 @@ export default async function DashboardOverviewPage({
                     {!n.is_read && <Badge tone="brand">New</Badge>}
                   </div>
                   <p className="mt-0.5 text-xs text-arena-muted">{n.message}</p>
+                <RoomNotificationLink matchId={n.room_match_id} />
                 </li>
               ))}
             </ul>

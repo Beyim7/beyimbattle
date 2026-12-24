@@ -1,6 +1,8 @@
 "use client";
+import { requestError } from "@/lib/query-status";
 
 import { useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Crown, UserMinus, UserPlus } from "lucide-react";
@@ -75,6 +77,15 @@ export function TeamsManager({
     if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
+      if (newName.trim().length < 3 || newName.trim().length > 48) {
+        setError("Enter a team name between 3 and 48 characters.");
+        return;
+      }
+      const { data: { user }, error: sessionError } = await supabase.auth.getUser();
+      if (sessionError || user?.id !== currentUserId) {
+        setError("Your session changed. Refresh and sign in again before creating a team.");
+        return;
+      }
       let logoPath: string | undefined;
       if (logoFile) {
         setLogoUploadStatus("uploading");
@@ -92,14 +103,15 @@ export function TeamsManager({
         setLogoUploadStatus("uploaded");
       }
 
-      const { error: rpcErr } = await supabase.rpc("create_team", {
+      const { data: createdId, error: rpcErr } = await supabase.rpc("create_team", {
         p_name: newName.trim(),
         p_description: newDesc.trim() || undefined,
         p_logo_url: logoPath,
       });
 
-      if (rpcErr) {
-        setError(rpcErr.message);
+      if (rpcErr || !createdId) {
+        if (logoFile) setLogoUploadStatus("failed");
+        setError(rpcErr ? requestError(rpcErr) : "Creation could not be confirmed. Refresh your teams before retrying.");
         return;
       }
 
@@ -129,7 +141,7 @@ export function TeamsManager({
         p_accept: accept,
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setMessage(accept ? "Joined team!" : "Invitation declined.");
@@ -155,7 +167,7 @@ export function TeamsManager({
         p_target_username: username,
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setInviteUsernames((prev) => ({ ...prev, [teamId]: "" }));
@@ -182,7 +194,7 @@ export function TeamsManager({
         p_description: team.description ?? undefined,
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setMessage("Team name updated.");
@@ -206,7 +218,7 @@ export function TeamsManager({
         p_member_user_id: memberUserId,
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setMessage("Roster updated.");
@@ -230,7 +242,7 @@ export function TeamsManager({
         p_new_leader_id: newLeaderId,
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setMessage("Captaincy transferred.");
@@ -318,7 +330,7 @@ export function TeamsManager({
           </div>
           <div>
             <Label htmlFor="team-logo">Team Logo (Optional, PNG/JPG/WEBP)</Label>
-            {logoUploadStatus !== "idle" && <p role={logoUploadStatus === "failed" ? "alert" : "status"} className="mb-1 text-xs text-arena-muted">{logoUploadStatus === "uploading" ? "Uploading team logo…" : logoUploadStatus === "uploaded" ? "Logo uploaded; saving team…" : logoUploadStatus === "failed" ? "Logo upload failed. The selected file is retained; retry when ready." : "Team and logo saved."}</p>}
+            {logoUploadStatus !== "idle" && <p role={logoUploadStatus === "failed" ? "alert" : "status"} className="mb-1 text-xs text-arena-muted">{logoUploadStatus === "uploading" ? "Uploading team logo…" : logoUploadStatus === "uploaded" ? "Logo uploaded; saving team…" : logoUploadStatus === "failed" ? "Team setup failed. The selected file is retained; retry when ready." : "Team and logo saved."}</p>}
             <Input
               id="team-logo"
               type="file"
@@ -363,6 +375,7 @@ export function TeamsManager({
                   <div>
                     <div className="flex items-center gap-2">
                       <h3 className="font-display text-2xl font-bold uppercase">
+                        {tm.logo_url && <Image width={36} height={36} alt="" className="inline-block mr-2 size-9 rounded object-cover" src={supabase.storage.from("team-logos").getPublicUrl(tm.logo_url).data.publicUrl} />}
                         {tm.name}
                       </h3>
                       <Badge tone={tm.members.length === 4 ? "brand" : "neutral"}>

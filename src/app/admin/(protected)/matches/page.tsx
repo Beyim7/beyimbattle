@@ -1,3 +1,5 @@
+import { allRows } from "@/lib/pages";
+import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
 import { MatchesAdminClient } from "@/components/admin/matches-admin-client";
 
@@ -7,20 +9,21 @@ export const metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminMatchesPage() {
+export default async function AdminMatchesPage({searchParams}: {searchParams:Promise<{tournament?:string}>}) {
+  const {tournament} = await searchParams;
   const supabase = await createClient();
 
-  const [{ data: tournaments }, { data: matches }, { data: confirmedRegs }, { data: existingResults }] =
+  const [{ data: tournaments, error: tournamentsError }, { data: matches, error: matchesError }, { data: confirmedRegs, error: confirmedRegsError }, { data: existingResults, error: existingResultsError }] =
     await Promise.all([
       supabase
         .from("tournaments")
         .select("id, title, map_name, status")
         .order("created_at", { ascending: false }),
-      supabase
+      allRows((from,to) => supabase
         .from("matches")
-        .select("*, tournaments(title)")
+        .select("*, tournaments(title)", {count:"exact"})
         .order("scheduled_at", { ascending: false })
-        .limit(60),
+        .order("id").range(from,to)),
       supabase
         .from("tournament_registrations")
         .select("id, tournament_id, user_id, team_id, teams(name)")
@@ -29,15 +32,21 @@ export default async function AdminMatchesPage() {
         .from("match_results")
         .select("match_id, registration_id, placement, kills, total_points, is_verified"),
     ]);
+  if (failed("matches read", tournamentsError || matchesError || confirmedRegsError || existingResultsError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   const userIds = Array.from(new Set((confirmedRegs ?? []).map((r) => r.user_id)));
-  const { data: profiles } =
+  const { data: profiles, error: profilesError } =
     userIds.length > 0
       ? await supabase
           .from("profiles")
           .select("id, username, pubg_player_name")
           .in("id", userIds)
-      : { data: [] };
+      : { data: [], error: null };
+  if (failed("matches read", profilesError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
   const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
 
   const regsByTournament: Record<
@@ -67,7 +76,7 @@ export default async function AdminMatchesPage() {
         </p>
       </div>
 
-      <MatchesAdminClient
+      <MatchesAdminClient key={tournament} initialTournament={tournament}
         tournaments={tournaments ?? []}
         matches={(matches ?? []).map((m) => ({
           ...m,

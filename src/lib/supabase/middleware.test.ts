@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { NextRequest, NextResponse } from "next/server";
-import { finalizeSessionResponse } from "./middleware";
+import { finalizeSessionResponse, maintenanceExempt } from "./middleware";
 
 function responseWithRefreshedSession() {
   const response = NextResponse.next();
@@ -68,8 +68,8 @@ test("unauthenticated dashboard redirect preserves refreshed cookies and next UR
   const location = new URL(result.headers.get("location")!);
   assert.equal(location.origin, "https://beyimbattle.vercel.app");
   assert.equal(location.pathname, "/login");
-  assert.equal(location.searchParams.get("next"), "/dashboard");
-  assert.equal(location.searchParams.get("tab"), "profile");
+  assert.equal(location.searchParams.get("next"), "/dashboard?tab=profile");
+  assert.equal(location.searchParams.get("tab"), null);
   assert.deepEqual(cookieDetails(result), expectedCookies);
   assert.equal(
     result.headers.get("cache-control"),
@@ -119,4 +119,9 @@ test("unauthenticated public routes keep the normal response", () => {
 
   assert.strictEqual(result, response);
   assert.deepEqual(cookieDetails(result), cookieDetails(response));
+});
+
+test("maintenance keeps authentication reachable and blocks ordinary routes", () => {
+  for (const path of ["/login", "/auth/callback", "/admin/mfa", "/api/admin/mfa/audit"]) assert.ok(maintenanceExempt(path));
+  for (const path of ["/", "/dashboard", "/admin", "/admin/mfa/other", "/api/upload", "/api/contact"]) assert.equal(maintenanceExempt(path), false);
 });

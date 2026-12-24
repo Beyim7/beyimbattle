@@ -1,9 +1,13 @@
 "use client";
+import { defaultInstant } from "@/lib/timezone";
+import { LocalTime } from "@/components/ui/local-time";
+import { requestError } from "@/lib/query-status";
 
+import { RoomEditor } from "./room-management";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { formatDatePkt, isoToPktInputValue, isValidMatchEventOrder, pktInputToIso, PUBG_MAPS } from "@/lib/utils";
+import { isValidMatchEventOrder, PUBG_MAPS } from "@/lib/utils";
 import { Badge, statusToTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
@@ -30,16 +34,15 @@ interface ResultRow {
   is_verified: boolean;
 }
 
-function toPktInput(iso?: string, addMinutes = 0) {
-  return isoToPktInputValue(iso ? iso : new Date(Date.now() + addMinutes * 60_000));
-}
 
 export function MatchesAdminClient({
+  initialTournament,
   tournaments,
   matches,
   regsByTournament,
   existingResults,
 }: {
+  initialTournament?: string;
   tournaments: { id: string; title: string; map_name: string; status: string }[];
   matches: MatchRow[];
   regsByTournament: Record<string, { registrationId: string; label: string }[]>;
@@ -48,20 +51,17 @@ export function MatchesAdminClient({
   const supabase = createClient();
   const router = useRouter();
 
-  const [tournamentId, setTournamentId] = useState(tournaments[0]?.id ?? "");
+  const selectedTournament = tournaments.find(t=>t.id===initialTournament) ?? tournaments[0];
+  const [tournamentId, setTournamentId] = useState(selectedTournament?.id ?? "");
   const [matchNumber, setMatchNumber] = useState("1");
   const [title, setTitle] = useState("Lobby Match 1");
-  const [mapName, setMapName] = useState(tournaments[0]?.map_name ?? "Erangel");
-  const [scheduledAt, setScheduledAt] = useState(toPktInput(undefined, 120));
-  const [releaseAt, setReleaseAt] = useState(toPktInput(undefined, 105));
+  const [mapName, setMapName] = useState(selectedTournament?.map_name ?? "Erangel");
+  const [scheduledAt, setScheduledAt] = useState(defaultInstant(120));
+  const [releaseAt, setReleaseAt] = useState(defaultInstant(105));
   const [matchStatus, setMatchStatus] = useState("scheduled");
 
   // Room credentials panel
   const [credMatchId, setCredMatchId] = useState<string | null>(null);
-  const [roomId, setRoomId] = useState("");
-  const [roomPassword, setRoomPassword] = useState("");
-  const [notifyPlayers, setNotifyPlayers] = useState(true);
-
   // Results panel
   const [resultsMatch, setResultsMatch] = useState<MatchRow | null>(null);
   const [scores, setScores] = useState<
@@ -77,7 +77,7 @@ export function MatchesAdminClient({
     setError("");
     setMessage("");
     if (!isValidMatchEventOrder(scheduledAt, releaseAt)) {
-      setError("Enter valid PKT dates and times; room credentials must be released no later than match start.");
+      setError("Enter valid local dates and times; room credentials must be released no later than match start.");
       return;
     }
     setLoading(true);
@@ -88,44 +88,15 @@ export function MatchesAdminClient({
         p_match_number: Math.trunc(Number(matchNumber) || 1),
         p_title: title.trim(),
         p_map_name: mapName,
-        p_scheduled_at: pktInputToIso(scheduledAt),
-        p_credentials_release_at: pktInputToIso(releaseAt),
+        p_scheduled_at: scheduledAt,
+        p_credentials_release_at: releaseAt,
         p_status: matchStatus,
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setMessage("Match scheduled!");
-      router.refresh();
-    } catch {
-      setError("The request could not be completed. Check your connection and retry.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleSetCreds(e: React.FormEvent) {
-    e.preventDefault();
-    if (!credMatchId) return;
-    setError("");
-    setMessage("");
-    setLoading(true);
-    try {
-      const { error: rpcErr } = await supabase.rpc("admin_set_match_credentials", {
-        p_match_id: credMatchId,
-        p_room_id: roomId.trim(),
-        p_room_password: roomPassword.trim(),
-        p_notify: notifyPlayers,
-      });
-      if (rpcErr) {
-        setError(rpcErr.message);
-        return;
-      }
-      setMessage("Room credentials saved.");
-      setCredMatchId(null);
-      setRoomId("");
-      setRoomPassword("");
       router.refresh();
     } catch {
       setError("The request could not be completed. Check your connection and retry.");
@@ -144,7 +115,7 @@ export function MatchesAdminClient({
         { p_match_id: matchId }
       );
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setMessage(`Assigned ${data ?? 0} confirmed participants to match slots.`);
@@ -160,13 +131,13 @@ export function MatchesAdminClient({
     setResultsMatch(m);
     const participants = regsByTournament[m.tournament_id] ?? [];
     const init: Record<string, { placement: string; kills: string }> = {};
-    participants.forEach((p, idx) => {
+    participants.forEach((p) => {
       const prev = existingResults.find(
         (er) => er.match_id === m.id && er.registration_id === p.registrationId
       );
       init[p.registrationId] = {
-        placement: String(prev?.placement ?? idx + 1),
-        kills: String(prev?.kills ?? 0),
+        placement: String(prev?.placement ?? ""),
+        kills: String(prev?.kills ?? ""),
       };
     });
     setScores(init);
@@ -174,14 +145,26 @@ export function MatchesAdminClient({
 
   async function handleSubmitResults(publish: boolean) {
     if (!resultsMatch) return;
+    if (!publish && (resultsMatch.status === "completed" || existingResults.some(r => r.match_id === resultsMatch.id && r.is_verified))) {
+      setError("This match has published results. Use Verify & Publish to correct them.");
+      return;
+    }
     setError("");
     setMessage("");
     setLoading(true);
     try {
+      const valid = (value: string, minimum: number) =>
+        /^[0-9]+$/.test(value) && Number(value) >= minimum && Number(value) <= 2147483647;
+      if (!Object.keys(scores).length || Object.values(scores).some(
+        (score) => !valid(score.placement, 1) || !valid(score.kills, 0)
+      )) {
+        setError("Enter a whole-number rank and kill count for each participant. Enter 0 for no kills.");
+        return;
+      }
       const payload = Object.entries(scores).map(([registrationId, val]) => ({
         registration_id: registrationId,
-        placement: Math.max(1, Math.trunc(Number(val.placement) || 1)),
-        kills: Math.max(0, Math.trunc(Number(val.kills) || 0)),
+        placement: Number(val.placement),
+        kills: Number(val.kills),
       }));
 
       const { error: rpcErr } = await supabase.rpc("admin_submit_match_results", {
@@ -190,7 +173,7 @@ export function MatchesAdminClient({
         p_publish: publish,
       });
       if (rpcErr) {
-        setError(rpcErr.message);
+        setError(requestError(rpcErr));
         return;
       }
       setMessage(
@@ -274,8 +257,8 @@ export function MatchesAdminClient({
               onChange={(e) => setTitle(e.target.value)}
             />
           </div>
-          <LocalDateTimeInput id="m-sched" label="Match Start (PKT)" value={scheduledAt} onChange={setScheduledAt} />
-          <LocalDateTimeInput id="m-rel" label="Room Credentials Release (PKT)" value={releaseAt} onChange={setReleaseAt} />
+          <LocalDateTimeInput id="m-sched" label="Match Start" value={scheduledAt} onChange={setScheduledAt} />
+          <LocalDateTimeInput id="m-rel" label="Room Credentials Release" value={releaseAt} onChange={setReleaseAt} />
           <div>
             <Label htmlFor="m-st">Status</Label>
             <Select
@@ -295,55 +278,6 @@ export function MatchesAdminClient({
           Schedule Match
         </Button>
       </form>
-
-      {/* Room Credentials Editor */}
-      {credMatchId && (
-        <form onSubmit={handleSetCreds} className="arena-panel space-y-4 rounded border-brand/50 p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-xl font-bold uppercase text-brand">
-              Set Room ID &amp; Password
-            </h2>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setCredMatchId(null)}>
-              Close
-            </Button>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="cred-id">PUBG Room ID</Label>
-              <Input
-                id="cred-id"
-                required
-                value={roomId}
-                onChange={(e) => setRoomId(e.target.value)}
-                placeholder="8472910"
-              />
-            </div>
-            <div>
-              <Label htmlFor="cred-pw">Room Password</Label>
-              <Input
-                id="cred-pw"
-                required
-                value={roomPassword}
-                onChange={(e) => setRoomPassword(e.target.value)}
-                placeholder="BEYIM2026"
-              />
-            </div>
-          </div>
-          <label className="inline-flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
-              checked={notifyPlayers}
-              onChange={(e) => setNotifyPlayers(e.target.checked)}
-            />
-            Send in-app notification to confirmed participants
-          </label>
-          <div>
-            <Button type="submit" variant="primary" disabled={loading} loading={loading}>
-              Save Room Credentials
-            </Button>
-          </div>
-        </form>
-      )}
 
       {/* Results Submission */}
       {resultsMatch && (
@@ -383,13 +317,13 @@ export function MatchesAdminClient({
                         id={`pl-${p.registrationId}`}
                         type="number"
                         min={1}
-                        value={scores[p.registrationId]?.placement ?? "1"}
+                        value={scores[p.registrationId]?.placement ?? ""}
                         onChange={(e) =>
                           setScores((prev) => ({
                             ...prev,
                             [p.registrationId]: {
                               placement: e.target.value,
-                              kills: prev[p.registrationId]?.kills ?? "0",
+                              kills: prev[p.registrationId]?.kills ?? "",
                             },
                           }))
                         }
@@ -403,12 +337,12 @@ export function MatchesAdminClient({
                         id={`kl-${p.registrationId}`}
                         type="number"
                         min={0}
-                        value={scores[p.registrationId]?.kills ?? "0"}
+                        value={scores[p.registrationId]?.kills ?? ""}
                         onChange={(e) =>
                           setScores((prev) => ({
                             ...prev,
                             [p.registrationId]: {
-                              placement: prev[p.registrationId]?.placement ?? "1",
+                              placement: prev[p.registrationId]?.placement ?? "",
                               kills: e.target.value,
                             },
                           }))
@@ -462,8 +396,8 @@ export function MatchesAdminClient({
                 {m.title} ({m.map_name})
               </h3>
               <p className="text-xs text-arena-muted">
-                Start: {formatDatePkt(m.scheduled_at)} · Cred Release:{" "}
-                {formatDatePkt(m.credentials_release_at)}
+                Start: <LocalTime value={m.scheduled_at} /> · Cred Release:{" "}
+                <LocalTime value={m.credentials_release_at} />
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -478,9 +412,9 @@ export function MatchesAdminClient({
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => setCredMatchId(m.id)}
+                onClick={() => setCredMatchId(credMatchId === m.id ? null : m.id)}
               >
-                Room ID/Pass
+                {credMatchId === m.id ? "Close Room" : "Room Management"}
               </Button>
               <Button
                 size="sm"
@@ -490,6 +424,7 @@ export function MatchesAdminClient({
                 Enter Results
               </Button>
             </div>
+            {credMatchId === m.id && <RoomEditor key={m.id} match={m} parentStatus={tournaments.find(t => t.id === m.tournament_id)?.status} />}
           </div>
         ))}
       </section>

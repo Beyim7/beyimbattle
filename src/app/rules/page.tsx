@@ -1,3 +1,4 @@
+import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = {
@@ -8,11 +9,14 @@ export const dynamic = "force-dynamic";
 
 export default async function RulesPage() {
   const supabase = await createClient();
-  const { data: settings } = await supabase
+  const { data: settings, error: settingsError } = await supabase
     .from("platform_settings")
     .select("default_rules")
     .eq("id", true)
     .maybeSingle();
+  if (failed("rules read", settingsError)) {
+    throw new Error("Could not load this section. Please retry.");
+  }
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
@@ -45,7 +49,7 @@ export default async function RulesPage() {
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-arena-muted">
             <li>Room ID and Password are released inside your Player Dashboard at the scheduled release time.</li>
             <li>Never share Room IDs or Passwords outside your registered squad. Unauthorized spectators or slot-stealers will be kicked and banned.</li>
-            <li>Lobbies launch strictly on schedule (PKT). Late arrivals forfeit their match slot.</li>
+            <li>Lobbies launch strictly on schedule. Late arrivals forfeit their match slot.</li>
           </ul>
         </section>
 
