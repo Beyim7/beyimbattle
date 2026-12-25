@@ -44,7 +44,7 @@ export default async function HomePage() {
       {/* CINEMATIC HERO */}
       <section className="home-hero relative isolate overflow-hidden border-b border-arena-border bg-arena-bg">
         <div className="arena-hero-art">
-          <Image src="/images/hero-arena.jpg" alt="" fill priority sizes="100vw" className="object-cover" />
+          <Image src="/images/hero-arena.jpg" alt="A squad watches players parachute onto the battlefield." fill priority sizes="100vw" className="object-cover" />
         </div>
         <div className="hero-content relative mx-auto flex max-w-7xl flex-col justify-between gap-8 px-4 py-10 sm:px-6 sm:py-16 lg:flex-row lg:items-end lg:px-8 lg:py-20">
           <div>
