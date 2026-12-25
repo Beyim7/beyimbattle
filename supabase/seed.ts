@@ -95,7 +95,7 @@ async function main() {
         { rank: "3rd Place", amount: 3000 },
       ],
       rules:
-        "Mobile devices only. All 4 squad members must have verified PUBG Mobile UIDs.",
+        "All 4 squad members must have verified PUBG Mobile UIDs.",
       created_by: existingProfile.id,
     },
     {

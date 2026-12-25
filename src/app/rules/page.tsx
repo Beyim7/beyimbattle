@@ -1,6 +1,7 @@
 import Link from "@/components/ui/app-link";
 import { Breadcrumbs } from "@/components/site-schema";
 import { pageMetadata } from "@/lib/site-metadata";
+import { platformNotice } from "@/lib/platform-notice";
 import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
 
@@ -35,10 +36,10 @@ export default async function RulesPage() {
       <div className="mt-8 space-y-6">
         <section className="arena-panel rounded p-6">
           <h2 className="font-display text-2xl font-bold uppercase text-brand">
-            1. Eligibility &amp; Device Policy
+            1. Eligibility
           </h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-arena-muted">
-            <li>Mobile devices (Android / iOS) only. Emulators, triggers with macros, GFX tools, or modified game files are strictly prohibited.</li>
+            <li>Triggers with macros, GFX tools, or modified game files are strictly prohibited.</li>
             <li>Every registered player must link an accurate PUBG Mobile Character ID (UID) before joining any lobby.</li>
             <li>Playing under an unregistered UID results in immediate disqualification without entry refund.</li>
           </ul>
@@ -84,7 +85,7 @@ export default async function RulesPage() {
               5. Official Platform Notice
             </h2>
             <p className="mt-2 whitespace-pre-line text-sm text-arena-muted">
-              {settings.default_rules}
+              {platformNotice(settings.default_rules)}
             </p>
           </section>
         )}

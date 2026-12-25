@@ -38,7 +38,7 @@ export default function TermsPage() {
             3. Conduct &amp; Enforcement
           </h2>
           <p className="mt-1">
-            Cheating, emulator usage in mobile-only lobbies, account sharing, or abusive conduct results in match disqualification and forfeiture of entry fees and prizes. Admin decisions backed by match logs are final. Review the <Link href="/rules" className="text-brand hover:underline">device and fair play rules</Link> before competing.
+            Cheating, account sharing, or abusive conduct results in match disqualification and forfeiture of entry fees and prizes. Admin decisions backed by match logs are final. Review the <Link href="/rules" className="text-brand hover:underline">fair play rules</Link> before competing.
           </p>
         </section>
       </div>

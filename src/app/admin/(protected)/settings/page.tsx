@@ -1,4 +1,5 @@
 import { failed } from "@/lib/query-status";
+import { platformNotice } from "@/lib/platform-notice";
 import { requireAdminContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { SettingsAdminClient } from "@/components/admin/settings-admin-client";
@@ -44,7 +45,10 @@ export default async function AdminSettingsPage() {
           deposits_enabled?: boolean;
           withdrawals_enabled?: boolean;
         }}
-        platformSettings={platformSettings}
+        platformSettings={platformSettings && {
+          ...platformSettings,
+          default_rules: platformNotice(platformSettings.default_rules),
+        }}
       />
     </div>
   );

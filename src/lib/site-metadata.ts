@@ -6,7 +6,7 @@ export const pages = {
   "/": ["PUBG Mobile Tournaments in Pakistan", "Find solo, duo and squad PUBG Mobile tournaments in Pakistan. Compare entry fees, check registration times and follow verified match standings."],
   "/tournaments": ["Upcoming & Live PUBG Mobile Tournaments", "Browse upcoming and ongoing competitions by format, map and registration status. Check available slots, entry fees and prize pools before joining."],
   "/leaderboard": ["PUBG Mobile Leaderboard & Rankings", "Compare verified PUBG Mobile standings by tournament, season or format. See how total points, wins and eliminations determine the order."],
-  "/rules": ["Tournament Rules & Scoring", "Review PUBG Mobile device requirements, player ID rules, lobby check-in, fair play and the standard points for eliminations and placement."],
+  "/rules": ["Tournament Rules & Scoring", "Review PUBG Mobile player ID rules, lobby check-in, fair play and the standard points for eliminations and placement."],
   "/halal": ["Halal Tournament Rules & Muhall Teams", "Read the platform's Muhall team conditions, free-entry rules, prize restrictions and notice about qualified scholarly review."],
   "/coins": ["Coins, Deposits & Withdrawals", "One Coin equals one Pakistani rupee (PKR). Check wallet limits, withdrawal fees and how to submit an Easypaisa or JazzCash receipt for manual review."],
   "/about": ["About the Platform & Player FAQ", "Learn how to join PUBG Mobile competitions in Pakistan, register a Duo or Squad, check your entry status and find room details after release."],

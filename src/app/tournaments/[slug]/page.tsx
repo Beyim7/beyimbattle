@@ -251,7 +251,7 @@ export default async function TournamentDetailsPage({
             <div className="mt-3 whitespace-pre-line text-sm text-arena-muted">
               {tournament.rules?.trim()
                 ? tournament.rules
-                : "Standard BEYIM Battle Zone competitive rules apply. No emulators, no hacks, and all players must join the room 10 minutes before start."}
+                : "Standard BEYIM Battle Zone competitive rules apply. No hacks. All players must join the room 10 minutes before start."}
             </div>
           </section>
 

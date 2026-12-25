@@ -535,7 +535,7 @@ export function TournamentsAdminClient({
               rows={3}
               value={rules}
               onChange={(e) => setRules(e.target.value)}
-              placeholder="No emulators. Screen recording mandatory for top 3..."
+              placeholder="Screen recording mandatory for top 3..."
             />
           </div>
         </div>
