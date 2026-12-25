@@ -152,9 +152,6 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
     active,
     schedule,
     { data: topLeaderboard, error: topLeaderboardError },
-    { count: playerCount, error: playerCountError },
-    { data: teams, error: teamCountError },
-    { count: completedMatchesCount, error: completedMatchesCountError },
   ] = await Promise.all([
     tournamentsRequest,
     homeSchedule(supabase, now).catch(() => null),
@@ -167,19 +164,8 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
       .order("kills", { ascending: false })
       .order("id")
       .limit(6).abortSignal(signal)),
-    navigationRead(signal => supabase
-      .from("public_profiles")
-      .select("id", { count: "exact", head: true }).abortSignal(signal)),
-    navigationRead(signal => supabase.from("public_team_count").select("team_count").abortSignal(signal).single()),
-    navigationRead(signal => supabase
-      .from("public_match_schedule")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "completed").abortSignal(signal)),
   ]);
 
-  failed("players", playerCountError);
-  failed("team count", teamCountError);
-  failed("completed matches", completedMatchesCountError);
   const tournamentsError = active ? null : { code: "unavailable" };
   const upcomingMatchesError = active && schedule ? null : { code: "unavailable" };
   const tournaments = active?.data ?? [];
@@ -199,39 +185,13 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
       <ListingRefresh rendered={rendered} at={nextListingChange(tournaments, rendered)} />
       {/* TOURNAMENT STATISTICS BAR */}
       <section className="arena-stats border-b border-arena-border bg-arena-surface">
-        <div className="mx-auto grid max-w-7xl grid-cols-2 divide-x divide-y divide-arena-border sm:grid-cols-4 sm:divide-y-0">
-          <div className="min-w-0 px-4 py-4 sm:px-6 sm:py-5">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-arena-muted">
-              Active Prize Pools
-            </p>
-            <p className="mt-1 break-words font-display text-xl font-black sm:text-2xl lg:text-3xl text-brand">
-              {totalPrizePool == null ? "Unavailable" : formatPkr(totalPrizePool)}
-            </p>
-          </div>
-          <div className="min-w-0 px-4 py-4 sm:px-6 sm:py-5">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-arena-muted">
-              Registered Players
-            </p>
-            <p className="mt-1 break-words font-display text-xl font-black sm:text-2xl lg:text-3xl text-arena-text">
-              {playerCount ?? "Unavailable"}
-            </p>
-          </div>
-          <div className="min-w-0 px-4 py-4 sm:px-6 sm:py-5">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-arena-muted">
-              Competing Squads
-            </p>
-            <p className="mt-1 break-words font-display text-xl font-black sm:text-2xl lg:text-3xl text-arena-text">
-              {teams?.team_count ?? "Unavailable"}
-            </p>
-          </div>
-          <div className="min-w-0 px-4 py-4 sm:px-6 sm:py-5">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-arena-muted">
-              Completed Matches
-            </p>
-            <p className="mt-1 break-words font-display text-xl font-black sm:text-2xl lg:text-3xl text-arena-text">
-              {completedMatchesCount ?? "Unavailable"}
-            </p>
-          </div>
+        <div className="mx-auto max-w-7xl px-4 py-4 text-center sm:px-6 sm:py-5">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-arena-muted">
+            Active Prize Pools
+          </p>
+          <p className="mt-1 break-words font-display text-xl font-black sm:text-2xl lg:text-3xl text-brand">
+            {totalPrizePool == null ? "Unavailable" : formatPkr(totalPrizePool)}
+          </p>
         </div>
       </section>
 

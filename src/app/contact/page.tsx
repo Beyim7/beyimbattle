@@ -4,6 +4,7 @@ import { pageMetadata } from "@/lib/site-metadata";
 import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
 import { ContactForm } from "@/components/contact/contact-form";
+import { SupportEmail, SupportWhatsApp } from "@/components/contact/support-links";
 
 export const metadata = pageMetadata("/contact");
 
@@ -13,11 +14,11 @@ export default async function ContactPage() {
   const supabase = await createClient();
   const { data: settings, error } = await supabase
     .from("platform_settings")
-    .select("support_email, support_phone, location_label")
+    .select("location_label")
     .eq("id", true)
     .maybeSingle();
 
-  const unavailable = failed("support details", error);
+  failed("headquarters location", error);
   return (
     <main className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
       <Breadcrumbs path="/contact" />
@@ -33,7 +34,6 @@ export default async function ContactPage() {
 
       <div className="mt-8 grid gap-8 lg:grid-cols-3">
         <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
-          {unavailable && <p role="alert">Support details unavailable. Please use the form.</p>}
           <div className="arena-panel rounded p-5">
             <p className="text-xs font-bold uppercase tracking-wider text-arena-muted">
               Headquarters
@@ -47,15 +47,15 @@ export default async function ContactPage() {
               Support Email
             </p>
             <p className="mt-1 font-mono text-sm text-arena-text">
-              {settings?.support_email || "Use the contact form"}
+              <SupportEmail />
             </p>
           </div>
           <div className="arena-panel rounded p-5">
             <p className="text-xs font-bold uppercase tracking-wider text-arena-muted">
-              Support Desk
+              WhatsApp
             </p>
             <p className="mt-1 font-mono text-sm text-arena-text">
-              {settings?.support_phone || "Use the contact form"}
+              <SupportWhatsApp />
             </p>
           </div>
         </div>

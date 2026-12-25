@@ -1,14 +1,13 @@
 "use client";
-import { LocalTime } from "@/components/ui/local-time";
 import { requestError } from "@/lib/query-status";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { profileUpdateSchema } from "@/lib/validations";
-import { Badge, statusToTone } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select, Textarea } from "@/components/ui/input";
+import { Input, Label, Textarea } from "@/components/ui/input";
 import type { Tables } from "@/types/database";
 
 export function ProfileSettingsForm({
@@ -17,29 +16,22 @@ export function ProfileSettingsForm({
   role,
   profile,
   avatarSignedUrl,
-  tickets,
 }: {
   userId: string;
   email: string;
   role: string;
   profile: Pick<Tables<"profiles">, "username" | "pubg_player_name" | "pubg_uid" | "bio" | "full_name">;
   avatarSignedUrl: string | null;
-  tickets: Pick<Tables<"support_tickets">, "id" | "subject" | "created_at" | "status">[];
 }) {
   const supabase = createClient();
   const router = useRouter();
 
   const [fullName, setFullName] = useState(profile.full_name ?? "");
-  const [support, setSupport] = useState(false);
   const [ign, setIgn] = useState(profile.pubg_player_name ?? "");
   const [uid, setUid] = useState(profile.pubg_uid ?? "");
   const [bio, setBio] = useState(profile.bio ?? "");
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarUploadStatus, setAvatarUploadStatus] = useState<"idle" | "uploading" | "uploaded" | "failed" | "complete">("idle");
-
-  const [ticketSubject, setTicketSubject] = useState("");
-  const [ticketDesc, setTicketDesc] = useState("");
-  const [ticketPriority, setTicketPriority] = useState<"low" | "normal" | "high">("normal");
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -106,39 +98,8 @@ export function ProfileSettingsForm({
     }
   }
 
-  async function handleTicketSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    setMessage("");
-    setLoading(true);
-    try {
-      const { error: insErr } = await supabase.from("support_tickets").insert({
-        user_id: userId,
-        subject: ticketSubject.trim(),
-        description: ticketDesc.trim(),
-        priority: ticketPriority,
-      });
-      if (insErr) {
-        setError(requestError(insErr));
-        return;
-      }
-      setTicketSubject("");
-      setTicketDesc("");
-      setMessage("Support ticket submitted.");
-      router.refresh();
-    } catch {
-      setError("The request could not be completed. Check your connection and retry.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
-    <div className="profile-screen space-y-6" data-panel={support ? "support" : "profile"}>
-      <div role="group" aria-label="Account sections" className="mobile-switch md:hidden">
-        <button type="button" disabled={loading} aria-pressed={!support} onClick={() => setSupport(false)}>My profile</button>
-        <button type="button" disabled={loading} aria-pressed={support} onClick={() => setSupport(true)}>Support tickets</button>
-      </div>
+    <div className="profile-screen space-y-6">
       {error && (
         <div role="alert" className="rounded border border-arena-borderStrong bg-arena-elevated px-4 py-3 text-xs text-arena-text">
           {error}
@@ -261,80 +222,6 @@ export function ProfileSettingsForm({
             {loading ? "Saving..." : "Save Profile"}
           </Button>
         </form>
-      </section>
-
-      {/* Support Tickets */}
-      <section className="profile-support arena-panel rounded p-6 space-y-5">
-        <div>
-          <h2 className="font-display text-2xl font-bold uppercase">
-            Support Tickets
-          </h2>
-          <p className="text-xs text-arena-muted">
-            Submit a ticket for match disputes, payment inquiries, or account issues.
-          </p>
-        </div>
-
-        <form onSubmit={handleTicketSubmit} className="space-y-3 border-b border-arena-border pb-5">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="sm:col-span-2">
-              <Label htmlFor="t-subj">Subject</Label>
-              <Input
-                id="t-subj"
-                required
-                minLength={4}
-                value={ticketSubject}
-                onChange={(e) => setTicketSubject(e.target.value)}
-                placeholder="Match #2 kill count review"
-              />
-            </div>
-            <div>
-              <Label htmlFor="t-prio">Priority</Label>
-              <Select
-                id="t-prio"
-                value={ticketPriority}
-                onChange={(e) =>
-                  setTicketPriority(e.target.value as "low" | "normal" | "high")
-                }
-              >
-                <option value="low">Low</option>
-                <option value="normal">Normal</option>
-                <option value="high">High</option>
-              </Select>
-            </div>
-          </div>
-          <div>
-            <Label htmlFor="t-desc">Description</Label>
-            <Textarea
-              id="t-desc"
-              rows={3}
-              required
-              minLength={10}
-              value={ticketDesc}
-              onChange={(e) => setTicketDesc(e.target.value)}
-              placeholder="Describe the issue clearly..."
-            />
-          </div>
-          <Button type="submit" variant="secondary" disabled={loading} loading={loading}>
-            Open Support Ticket
-          </Button>
-        </form>
-
-        {tickets.length > 0 && (
-          <div className="space-y-2">
-            {tickets.map((tk) => (
-              <div
-                key={tk.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border border-arena-border bg-arena-bg px-3 py-2.5 text-xs"
-              >
-                <div>
-                  <p className="font-bold text-arena-text">{tk.subject}</p>
-                  <p className="text-arena-muted"><LocalTime value={tk.created_at} /></p>
-                </div>
-                <Badge tone={statusToTone(tk.status)}>{tk.status}</Badge>
-              </div>
-            ))}
-          </div>
-        )}
       </section>
     </div>
   );

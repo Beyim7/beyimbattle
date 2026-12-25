@@ -201,11 +201,9 @@
   }
   .format-rail span { display: flex; gap: 2px; transform: skew(-14deg); }
   .format-rail i { background: var(--arena-brand); width: 3px; height: 12px; }
-  .arena-stats > div { grid-template-columns: repeat(4,minmax(0,1fr)); padding: .8rem 6px; }
-  .arena-stats > div > div { display: flex; flex-direction: column-reverse; justify-content: end; text-align: center; gap: 6px; padding: 0 4px; border-top: none; }
+  .arena-stats > div { padding-block: .8rem; }
   .arena-stats p:first-child { font-size: .59rem; line-height: 1.2; letter-spacing: .055em; }
-  .arena-stats p:last-child { margin: 0; font-size: 1.17rem; line-height: 1.1; }
-  .arena-stats > div > div:first-child p:last-child { font-size: clamp(.78rem,3.4vw,1rem); }
+  .arena-stats p:last-child { font-size: clamp(.78rem,3.4vw,1rem); line-height: 1.1; }
   .arena-home > section:not(.home-hero,.arena-stats) { padding-block: 1.75rem; }
   .arena-home h2 { font-size: 1.45rem; line-height: 1.1; }
   .arena-home .mb-6 { margin-bottom: 1rem; gap: .5rem; }
@@ -286,9 +284,7 @@
   .wallet-screen[data-panel=withdraw] .wallet-forms > :first-child,
   .wallet-screen[data-panel=deposit] .wallet-forms > :last-child,
   .wallet-screen[data-panel=history] .wallet-forms,
-  .wallet-screen:not([data-panel=history]) :is(.wallet-requests,.wallet-ledger-mobile),
-  .profile-screen[data-panel=profile] .profile-support,
-  .profile-screen[data-panel=support] :is(.profile-meta,.profile-edit) { display: none; }
+  .wallet-screen:not([data-panel=history]) :is(.wallet-requests,.wallet-ledger-mobile) { display: none; }
   .wallet-ledger-mobile { display: grid; gap: .75rem; }
   .wallet-screen > *, .profile-screen > * { min-width: 0; }
   .wallet-screen .space-y-4 > div, .profile-screen form > div { min-width: 0; }
@@ -310,7 +306,7 @@
   }
   :is(.mobile-dock a,button:not(:disabled),a.inline-flex,.format-rail a,.event-grid a):active { transform: scale(.965); }
   #main-content > main, #main-content > :is(.player-shell,.admin-shell) > div > div,
-  #mobile-menu, .room-editor form, .wallet-forms > section, .wallet-ledger-mobile, .profile-support,
+  #mobile-menu, .room-editor form, .wallet-forms > section, .wallet-ledger-mobile,
   .competition-filters [aria-expanded=true] + div { animation: arena-enter 190ms ease-out; }
   @keyframes arena-enter { from { opacity: .45; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }

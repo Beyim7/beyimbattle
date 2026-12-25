@@ -1,4 +1,5 @@
 import { ledgerTotals } from "@/lib/ledger-totals";
+import { requireAdminContext } from "@/lib/auth";
 import { LocalTime } from "@/components/ui/local-time";
 import { failed } from "@/lib/query-status";
 import Link from "@/components/ui/app-link";
@@ -13,8 +14,14 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AdminOverviewPage() {
+  await requireAdminContext();
   const supabase = await createClient();
-  const [{ entriesTotal, refundsTotal, prizesTotal }, { data: statsJson, error: statsJsonError }, { data: recentLogs, error: recentLogsError }] = await Promise.all([
+  const [
+    { entriesTotal, refundsTotal, prizesTotal },
+    { data: statsJson, error: statsJsonError },
+    { data: recentLogs, error: recentLogsError },
+    players, squads, completed,
+  ] = await Promise.all([
     ledgerTotals(supabase, false),
     supabase.rpc("admin_get_dashboard_stats"),
     supabase
@@ -22,6 +29,9 @@ export default async function AdminOverviewPage() {
       .select("id, action, target_type, created_at")
       .order("created_at", { ascending: false })
       .limit(8),
+    supabase.from("public_profiles").select("id", { count: "exact", head: true }),
+    supabase.from("public_team_count").select("team_count").single(),
+    supabase.from("public_match_schedule").select("id", { count: "exact", head: true }).eq("status", "completed"),
   ]);
   if (failed("(protected) read", statsJsonError || recentLogsError)) {
     throw new Error("Could not load this section. Please retry.");
@@ -50,6 +60,9 @@ export default async function AdminOverviewPage() {
     { label: "Pending Deposits", value: String(stats.pending_deposits ?? 0), warn: (stats.pending_deposits ?? 0) > 0 },
     { label: "Pending Withdrawals", value: String(stats.pending_withdrawals ?? 0), warn: (stats.pending_withdrawals ?? 0) > 0 },
     { label: "Platform Revenue", value: formatPkr(entriesTotal - refundsTotal - prizesTotal), highlight: true },
+    { label: "Registered Players", value: players.count ?? "Unavailable", href: "/admin/users" },
+    { label: "Competing Squads", value: squads.data?.team_count ?? "Unavailable", href: "/admin/users" },
+    { label: "Completed Matches", value: completed.count ?? "Unavailable", href: "/admin/matches" },
   ];
 
   return (
@@ -78,7 +91,7 @@ export default async function AdminOverviewPage() {
         {kpis.map((kpi) => (
           <div key={kpi.label} className="arena-panel rounded p-5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-arena-muted">
-              {kpi.label}
+              {kpi.href ? <Link href={kpi.href} className="hover:text-brand hover:underline">{kpi.label}</Link> : kpi.label}
             </p>
             <p
               className={`mt-1 font-display text-3xl font-black ${

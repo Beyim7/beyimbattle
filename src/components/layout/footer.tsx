@@ -1,5 +1,6 @@
 import Link from "@/components/ui/app-link";
 import { BrandLogo } from "@/components/brand-logo";
+import { SupportLinks } from "@/components/contact/support-links";
 
 export function Footer() {
   return (
@@ -12,6 +13,7 @@ export function Footer() {
               Pakistan&apos;s competitive PUBG Mobile esports arena. Built for verified lobbies,
               transparent scoring, and PKR prize pools across Solo, Duo, and Squad formats.
             </p>
+            <SupportLinks />
             <p className="font-mono text-xs uppercase tracking-[0.25em] text-brand">
               ISLAMABAD, PAKISTAN · SOLO · DUO · SQUAD
             </p>

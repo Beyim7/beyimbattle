@@ -17,10 +17,19 @@ async function check() {
     await page.route("**/*",route => ["GET","HEAD","OPTIONS"].includes(route.request().method()) ?
       route.continue() : route.abort());
     const widths = [375,390,430,768,1280];
+    const privateSections = /registered players|competing squads|completed matches|support tickets?|submit a ticket/i;
     async function visit(path) {
       const response = await page.goto(path, {timeout:45000});
       assert.equal(response.status(),200,path);
+      assert.doesNotMatch(await response.text(), privateSections, path);
       await page.locator("h1").first().waitFor();
+      await page.locator("nav[data-navigation-ready=true]").first().waitFor({state:"attached"});
+      assert.doesNotMatch(await page.locator("body").textContent(), privateSections, path);
+      for (const area of path === "/contact" ? ["main", "footer"] : ["footer"]) {
+        const links = page.locator(area);
+        assert.equal(await links.locator('a[href="https://wa.me/923359390698"]').innerText(), "03359390698");
+        assert.equal(await links.locator('a[href="mailto:beyimsupport@gmail.com"]').innerText(), "beyimsupport@gmail.com");
+      }
       for(const width of widths) {
         await page.setViewportSize({width,height:850});
         await page.evaluate(()=>document.fonts.ready);

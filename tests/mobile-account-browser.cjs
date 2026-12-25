@@ -26,7 +26,7 @@ async function run() {
             deposits={[]} withdrawals={[]} transactions={[{id:"1",created_at,transaction_type:"deposit",
               amount:300,balance_after:1000,status:"approved",description:"Sample credit"}]}/>,
           "/dashboard/settings":<ProfileSettingsForm profile={{username:"fixture"}} email="fixture@example.invalid"
-            userId="one" role="player" tickets={[]} avatarSignedUrl={null}/>,
+            userId="one" role="player" avatarSignedUrl={null}/>,
           "/dashboard/notifications":<NotificationsClient userId="one" initialItems={[true,false].map(is_read=>({
             id:String(is_read),title:is_read?"Read item":"New item",message:"Welcome",created_at,
             notification_type:"system",room_match_id:null,is_read
@@ -105,9 +105,9 @@ async function run() {
       assert.equal(await page.locator("#dep-amount").inputValue(),"400");
       await draw("/dashboard/settings");
       await page.locator("#p-ign").fill("NewName");
-      if(width<768) await tap("Support tickets");
-      await page.locator("#t-subj").fill("Sample help request");
-      if(width<768) await tap("My profile");
+      assert.equal(await page.locator("#t-subj, #t-prio, #t-desc").count(),0);
+      assert.equal(await page.getByText(/support tickets?|submit a ticket/i).count(),0);
+      assert.equal(await page.locator(".profile-screen form").count(),1);
       assert.equal(await page.locator("#p-ign").inputValue(),"NewName");
       await draw("/dashboard/notifications");
       if(width<768){
