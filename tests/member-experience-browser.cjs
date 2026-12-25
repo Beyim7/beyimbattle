@@ -36,6 +36,7 @@ async function run() {
         const router={refresh(){window.refreshes++}};
         export const useRouter=()=>router;
         export const usePathname=()=>"/dashboard/tournaments";
+        export const useSearchParams=()=>new URLSearchParams();
         export const createClient=()=>({rpc:async(name,args)=>{
           window.calls.push({name,args});
           return {data:{slot_number:args.p_slot_number,registration_status:"pending"},error:null};

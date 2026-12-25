@@ -5,7 +5,7 @@ import { ChevronDown } from "lucide-react";
 
 export function SectionNav({ label, current, children }: {
   label: string;
-  current: string;
+  current: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);

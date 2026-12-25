@@ -14,6 +14,40 @@ export type Database = {
   }
   public: {
     Tables: {
+      // Admin clients can only select these rows. Receipt writes use admin_inbox_mark.
+      admin_inbox_events: {
+        Row: {
+          id: string
+          kind: string
+          source_id: string
+          section: string
+          stage: string
+          pending: boolean
+          happened_at: string
+          revision: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      admin_inbox_receipts: {
+        Row: {
+          id: string
+          admin_id: string
+          event_id: string
+          revision: string
+          archived: boolean
+        }
+        Insert: never
+        Update: never
+        Relationships: [{
+          foreignKeyName: "admin_inbox_receipts_event_id_fkey"
+          columns: ["event_id"]
+          isOneToOne: false
+          referencedRelation: "admin_inbox_events"
+          referencedColumns: ["id"]
+        }]
+      }
       admin_mfa_audit_events: {
         Row: {
           actor_id: string
@@ -1213,6 +1247,14 @@ export type Database = {
       public_team_count: { Row: { team_count: number }; Relationships: [] }
     }
     Functions: {
+      admin_inbox_snapshot: {
+        Args: { p_section?: string; p_view?: string; p_page?: number }
+        Returns: Json
+      }
+      admin_inbox_mark: {
+        Args: { p_action: string; p_id?: string; p_revision?: string }
+        Returns: undefined
+      }
       acquire_admin_mfa_operation: {
         Args: {
           p_actor_id: string

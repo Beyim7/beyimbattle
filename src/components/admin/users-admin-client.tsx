@@ -1,4 +1,5 @@
 "use client";
+import { InboxTarget } from "./inbox-provider";
 import { requestError } from "@/lib/query-status";
 
 import { useState } from "react";
@@ -148,6 +149,7 @@ export function UsersAdminClient({
             {filteredUsers.map((u) => (
               <tr key={u.id}>
                 <td className="px-3 py-2.5">
+                  <InboxTarget kind="player" id={u.id} />
                   <p className="font-bold text-arena-text">
                     {u.pubg_player_name || u.full_name || u.username}
                   </p>
@@ -214,7 +216,7 @@ export function UsersAdminClient({
             <li key={`mobile-${u.id}`} className="rounded border border-arena-border bg-arena-bg p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="break-words font-semibold text-arena-text">{u.pubg_player_name || u.full_name || u.username}</p>
+                  <p className="break-words font-semibold text-arena-text"><InboxTarget kind="player" id={u.id} />{u.pubg_player_name || u.full_name || u.username}</p>
                   <p className="text-sm text-arena-muted">@{u.username}</p>
                   <p className="mt-1 text-xs text-arena-muted">Teams · {u.teamNames.length ? u.teamNames.join(", ") : "None"}</p>
                   <p className="mt-1 break-all font-mono text-[10px] text-arena-muted">{u.id}</p>
@@ -263,6 +265,7 @@ export function UsersAdminClient({
               className="rounded border border-arena-border bg-arena-bg p-4 text-xs space-y-2"
             >
               <p className="font-display text-lg font-bold uppercase text-brand">
+                <InboxTarget kind="team" id={tm.id} />
                 {tm.name} ({tm.members.length}/4)
               </p>
               <ul className="space-y-1">

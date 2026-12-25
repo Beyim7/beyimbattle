@@ -1,4 +1,6 @@
 import { failed } from "@/lib/query-status";
+import { requireAdminContext } from "@/lib/auth";
+import Link from "@/components/ui/app-link";
 import { createClient } from "@/lib/supabase/server";
 import { NotificationsAdminClient } from "@/components/admin/notifications-admin-client";
 
@@ -8,22 +10,24 @@ export const metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminNotificationsPage() {
+export default async function AdminNotificationsPage({ searchParams }: {
+  searchParams: Promise<{ ticket?: string; contact?: string }>;
+}) {
+  await requireAdminContext();
+  const params = await searchParams;
+  const valid = (value?: string) => typeof value === "string" && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
   const supabase = await createClient();
 
+  // An inbox link can point beyond the 30 most recent requests.
+  const ticketQuery = supabase.from("support_tickets").select("*");
+  const messageQuery = supabase.from("contact_messages").select("*");
   const [{ data: users, error: usersError }, { data: tickets, error: ticketsError }, { data: contactMsgs, error: contactMsgsError }] =
     await Promise.all([
       supabase.from("profiles").select("id, username").order("username"),
-      supabase
-        .from("support_tickets")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(30),
-      supabase
-        .from("contact_messages")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(30),
+      params.ticket && valid(params.ticket) ? ticketQuery.eq("id", params.ticket)
+        : ticketQuery.order("created_at", { ascending: false }).limit(30),
+      params.contact && valid(params.contact) ? messageQuery.eq("id", params.contact)
+        : messageQuery.order("created_at", { ascending: false }).limit(30),
     ]);
   if (failed("notifications read", usersError || ticketsError || contactMsgsError)) {
     throw new Error("Could not load this section. Please retry.");
@@ -42,6 +46,9 @@ export default async function AdminNotificationsPage() {
         </p>
       </div>
 
+      {(valid(params.contact) || valid(params.ticket)) && (
+        <Link href="/admin/notifications" className="text-sm text-brand hover:underline">Show recent requests</Link>
+      )}
       <NotificationsAdminClient
         users={users ?? []}
         tickets={(tickets ?? []).map((t) => ({

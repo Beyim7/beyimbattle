@@ -14,14 +14,18 @@ window.draw()
 `,resolveDir:process.cwd(),loader:'tsx'},write:false,bundle:true,jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'fixture',setup(b){
  b.onResolve({filter:/^(@\/lib\/auth|next\/navigation|next\/link|@\/lib\/supabase\/client)$/},a=>({path:a.path,namespace:'fixture'}))
  b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:`
- export const requireAdminContext=async()=>({profile:{username:"FixtureAdmin"},highestRole:"admin"})
+ export const requireAdminContext=async()=>({user:{id:"fixture"},profile:{username:"FixtureAdmin"},highestRole:"admin"})
  export const usePathname=()=>"/admin/tournaments"
+ export const useSearchParams=()=>new URLSearchParams()
  export const useLinkStatus=()=>({pending:false})
  export const useRouter=()=>({refresh(){window.draw()}})
  export default 'a'
  export const createClient=()=>({
+ channel:()=>({on(){return this},subscribe(){return this}}),removeChannel(){},
+ auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
  from:()=>({select(){return this},eq(_,id){this.id=id;return this},order(){return window.bridge("matches",{id:this.id})}}),
- rpc:(name,p)=>name!=='admin_manage_room'?window.bridge(name,p):({select(){return this},abortSignal(){return this},single(){return window.bridge(name,p)}})})
+ rpc:(name,p)=>name==='admin_inbox_snapshot'?{abortSignal:async()=>({data:{items:[],badges:{},total:0}})}:
+ name!=='admin_manage_room'?window.bridge(name,p):({select(){return this},abortSignal(){return this},single(){return window.bridge(name,p)}})})
  `}))
 }}]})
 const css=await require('postcss')([require('tailwindcss')]).process(fs.readFileSync('src/app/globals.css','utf8')+"\n"+fs.readFileSync("src/app/mobile.css","utf8"),{from:'src/app/globals.css'})

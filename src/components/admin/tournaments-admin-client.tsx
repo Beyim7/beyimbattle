@@ -1,4 +1,5 @@
 "use client";
+import { InboxTarget } from "./inbox-provider";
 import { defaultInstant } from "@/lib/timezone";
 import { LocalTime } from "@/components/ui/local-time";
 import { parseTournamentAmounts } from "@/lib/validations";
@@ -642,6 +643,7 @@ export function TournamentsAdminClient({
           >
             <div>
               <div className="flex flex-wrap items-center gap-2">
+                <InboxTarget kind="tournament" id={t.id} />
                 <Badge tone={statusToTone(t.status)}>
                   {getTournamentStatusLabel(t.status)}
                 </Badge>

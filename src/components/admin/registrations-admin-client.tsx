@@ -1,4 +1,5 @@
 "use client";
+import { InboxTarget } from "./inbox-provider";
 import { LocalTime } from "@/components/ui/local-time";
 import { requestError } from "@/lib/query-status";
 
@@ -86,7 +87,7 @@ export function RegistrationsAdminClient({
           <tbody className="divide-y divide-arena-border">
             {registrations.map((r) => (
               <tr key={r.id}>
-                <td className="px-4 py-3 font-semibold">{r.tournamentTitle}</td>
+                <td className="px-4 py-3 font-semibold"><InboxTarget kind="registration" id={r.id} />{r.tournamentTitle}</td>
                 <td className="px-4 py-3">
                   <p className="font-bold text-arena-text">
                     {r.teamName ?? r.player?.pubg_player_name ?? `@${r.player?.username}`}
@@ -152,7 +153,7 @@ export function RegistrationsAdminClient({
           <li key={`mobile-${r.id}`} className="arena-panel p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs text-arena-muted">Tournament</p>
+                <p className="text-xs text-arena-muted"><InboxTarget kind="registration" id={r.id} />Tournament</p>
                 <p className="mt-0.5 break-words font-medium text-arena-text">{r.tournamentTitle}</p>
                 <p className="mt-3 text-xs text-arena-muted">Competitor</p>
                 <p className="mt-0.5 break-words font-medium text-arena-text">

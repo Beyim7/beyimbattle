@@ -2,6 +2,7 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
+import { InboxBadge } from "@/components/admin/inbox-badges";
 import {
   Bell, CircleUserRound, Gamepad2, House, LayoutDashboard, LoaderCircle,
   Medal, Shield, Swords, Trophy, Users, Wallet, type LucideIcon,
@@ -58,6 +59,7 @@ export function MobileDock({ admin, unread, signedIn }: { signedIn: boolean; adm
             }}>
             <TabIcon icon={icon} />
             {label}
+            {tabs === staff && <InboxBadge compact path={href === "/admin" ? "/admin/inbox" : href} />}
             {href === "/dashboard/notifications" && unread > 0 && (
               <span className="dock-count" aria-label={unread + " unread"}>{Math.min(unread, 99)}</span>
             )}

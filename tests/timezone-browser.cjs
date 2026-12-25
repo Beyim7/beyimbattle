@@ -33,6 +33,8 @@ async function run() {
       b.onResolve({filter:/^(next\/navigation|next\/link|@\/lib\/supabase\/client)$/},a=>({path:a.path,namespace:"fixture"}));
       b.onLoad({filter:/.*/,namespace:"fixture"},()=>({contents:`
         export const useRouter=()=>({refresh(){}})
+        export const usePathname=()=>"/admin/matches"
+        export const useSearchParams=()=>new URLSearchParams()
         export default "a"
         export const createClient=()=>({rpc:async(name,args)=>{window.request={name,args};return {error:null}}})
       `}));

@@ -1,4 +1,5 @@
 "use client";
+import { InboxTarget } from "./inbox-provider";
 import { LocalTime } from "@/components/ui/local-time";
 import { requestError } from "@/lib/query-status";
 
@@ -163,6 +164,7 @@ export function NotificationsAdminClient({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-bold text-arena-text">
+                  <InboxTarget kind="ticket" id={tk.id} />
                   @{tk.username} · {tk.subject}
                 </p>
                 <div className="flex items-center gap-2">
@@ -205,6 +207,7 @@ export function NotificationsAdminClient({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-bold text-arena-text">
+                  <InboxTarget kind="contact" id={cm.id} />
                   {cm.name} ({cm.email}) · {cm.subject}
                 </p>
                 <Select

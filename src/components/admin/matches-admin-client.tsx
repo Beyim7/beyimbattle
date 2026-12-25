@@ -1,4 +1,5 @@
 "use client";
+import { InboxTarget } from "./inbox-provider";
 import { defaultInstant } from "@/lib/timezone";
 import { LocalTime } from "@/components/ui/local-time";
 import { requestError } from "@/lib/query-status";
@@ -391,6 +392,7 @@ export function MatchesAdminClient({
           >
             <div>
               <div className="flex items-center gap-2">
+                <InboxTarget kind="match" id={m.id} />
                 <Badge tone={statusToTone(m.status)}>{m.status}</Badge>
                 <span className="font-mono text-xs text-brand">
                   {m.tournamentTitle} · Match #{m.match_number}
