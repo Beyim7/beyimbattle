@@ -1,4 +1,6 @@
 "use client";
+
+import { authTransition, prepareOAuth } from "@/lib/player-push-browser";
 import { authDestination } from "@/lib/auth-destination";
 
 import { useRef, useState } from "react";
@@ -44,10 +46,10 @@ export function LoginForm({
     if (!submissionLock.current.acquire()) return;
     setLoading(true);
     try {
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+      const { data, error: signInError } = await authTransition(() => supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
-      });
+      }));
 
       if (signInError) {
         setError("Sign-in failed. Check your email, password and email confirmation.");
@@ -102,13 +104,12 @@ export function LoginForm({
     try {
       // The Google chooser selects the provider identity; clear any previous
       // Supabase browser session so it cannot remain the active app identity.
-      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
-      if (signOutError) {
+      if (!await prepareOAuth(supabase.auth)) {
         setError("Could not end the previous session. Please retry.");
         return;
       }
 
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      const { error: oauthError } = await authTransition(() => supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
           // Keep the callback on this origin so Android Chrome sends the
@@ -116,7 +117,7 @@ export function LoginForm({
           redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
           queryParams: { prompt: "select_account" },
         },
-      });
+      }));
       if (oauthError) {
         setError("Could not start Google sign-in. Please retry.");
       }

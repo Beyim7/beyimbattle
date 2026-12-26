@@ -37,6 +37,9 @@ export function finalizeSessionResponse(
 }
 
 export async function updateSession(request: NextRequest) {
+  // Push POSTs authenticate independently. Keep the maintenance gate,
+  // but never let a delayed background response rotate browser cookies.
+  const backgroundPush = /^\/api\/player-push(?:\/deliver)?\/?$/.test(request.nextUrl.pathname);
   let supabaseResponse = NextResponse.next({ request });
   const supabaseHeaders: Record<string, string> = {};
 
@@ -46,7 +49,7 @@ export async function updateSession(request: NextRequest) {
     {
       cookies: {
         getAll() {
-          return request.cookies.getAll();
+          return backgroundPush ? [] : request.cookies.getAll();
         },
         setAll(cookiesToSet, headers) {
           cookiesToSet.forEach(({ name, value }) =>

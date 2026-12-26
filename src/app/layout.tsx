@@ -61,6 +61,7 @@ async function NavbarShell() {
       id: viewer.user.id,
       username: viewer.profile.username,
       isAdmin: viewer.isAdmin,
+        playerPush: viewer.roles.length === 1 && viewer.roles[0] === "player",
       walletBalance: failed("navigation balance", walletError) || !wallet ? null : Math.max(0, (wallet?.balance ?? 0) - (wallet?.reserved_balance ?? 0)),
       unreadNotifications: failed("unread count", unreadError) ? null : unreadCount,
       latestUnreadId: latest?.[0]?.id ?? "",

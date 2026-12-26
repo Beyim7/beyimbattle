@@ -4,6 +4,8 @@ import { failed } from "@/lib/query-status";
 import { requirePlayerContext } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { NotificationsClient } from "@/components/dashboard/notifications-client";
+import { pushPublicKey } from "@/lib/player-push-edge";
+import { PlayerPushSettings } from "@/components/dashboard/player-push-settings";
 
 export const metadata = {
   title: "Notifications",
@@ -31,6 +33,7 @@ export default async function DashboardNotificationsPage({ searchParams }: { sea
     throw new Error("Could not load this section. Please retry.");
   }
 
+  const publicKey = viewer.roles.length === 1 && viewer.roles[0] === "player" ? await pushPublicKey() : null;
   return (
     <div className="space-y-6">
       <div>
@@ -41,6 +44,10 @@ export default async function DashboardNotificationsPage({ searchParams }: { sea
           Updates refresh every 10 seconds while visible for tournament registrations, room credentials, match results, team invitations, and wallet activity.
         </p>
       </div>
+
+      {publicKey && (
+          <PlayerPushSettings player={viewer.user.id} publicKey={publicKey} />
+        )}
 
       <NotificationsClient
         key={page}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
-export const origin = "https://beyimbattle.vercel.app";
+// Use the configured public host, never an incoming Host or preview header.
+export const origin = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://beyimbattle.vercel.app").origin;
 export const brand = "BEYIM BATTLE ZONE";
 export const pages = {
   "/": ["PUBG Mobile Tournaments in Pakistan", "Find solo, duo and squad PUBG Mobile tournaments in Pakistan. Compare entry fees, check registration times and follow verified match standings."],
