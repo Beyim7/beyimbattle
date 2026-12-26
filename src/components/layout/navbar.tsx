@@ -5,6 +5,7 @@ import Link from "@/components/ui/app-link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, X, Bell, Shield, LogOut, Wallet, Download } from "lucide-react";
 import { useInstallApp } from "@/components/pwa/install-app-provider";
+import { logoutWithPush, reconcilePush } from "@/lib/player-push-browser";
 import { BrandLogo } from "@/components/brand-logo";
 import { MobileDock, markNavigationReady } from "./mobile-dock";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -14,6 +15,7 @@ export interface NavbarViewer {
   id: string;
   username: string;
   isAdmin: boolean;
+  playerPush?: boolean;
   walletBalance: number | null;
   unreadNotifications: number | null;
   latestUnreadId: string;
@@ -66,6 +68,19 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
   // Realtime is optional. Refresh the existing server-rendered count and inbox
   // when an unread item is replaced, even if the count stays the same.
   const userId = viewer?.id;
+  useEffect(() => {
+    const retry = () => { void reconcilePush(userId, false, !!viewer?.playerPush).catch(() => {}); };
+    const resume = () => { if (document.visibilityState === "visible") retry(); };
+    retry();
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", retry);
+    window.addEventListener("pageshow", retry);
+    return () => {
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("online", retry);
+      window.removeEventListener("pageshow", retry);
+    };
+  }, [userId, viewer?.playerPush]);
   const unread = viewer?.unreadNotifications;
   const latest = viewer?.latestUnreadId;
   const inInbox = pathname === "/dashboard/notifications";
@@ -105,14 +120,17 @@ export function Navbar({ viewer }: { viewer: NavbarViewer | null }) {
     setSigningOut(true);
     try {
       const { createClient } = await import("@/lib/supabase/client");
-      const { error } = await createClient().auth.signOut();
-      if (error) {
+      const result = await logoutWithPush(userId, createClient().auth);
+      if (result === "changed") {
+        router.refresh();
+        return;
+      }
+      if (result === "failed") {
         setSignOutError("Could not sign out. Please retry.");
         return;
       }
       setMobileOpen(false);
-      router.push("/");
-      router.refresh();
+      window.location.assign("/");
     } catch {
       setSignOutError("Could not sign out. Check your connection and retry.");
     } finally {

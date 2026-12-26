@@ -1,7 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { eligible, fingerprint, sync, keyLocation, endpoint } = require("../scripts/indexnow.cjs");
-const host = "https://beyimbattle.vercel.app";
+const host = new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://beyimbattle.vercel.app").origin;
+test("IndexNow verification stays on the configured public origin", () => {
+  assert.equal(new URL(keyLocation).origin, host);
+  for (const name of ["https://beyimbattle.vercel.app", "https://other.invalid"]) {
+    assert.equal(eligible(name + "/"), name === host);
+  }
+});
 const root = host + "/";
 const event = host + "/tournaments/test-cup";
 const key = keyLocation.slice(root.length, -4);

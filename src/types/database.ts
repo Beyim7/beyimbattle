@@ -1247,6 +1247,16 @@ export type Database = {
       public_team_count: { Row: { team_count: number }; Relationships: [] }
     }
     Functions: {
+      player_push_manage: {
+        Args: { uid: string; sid: string; action: string; device: Json }
+        Returns: Json
+      }
+      player_push_batch: { Args: { nonce: string; issued: number }; Returns: Json }
+      player_push_authorize: { Args: { job: string; ticket: string }; Returns: Json }
+      player_push_finish: {
+        Args: { job: string; ticket: string; outcome: string; wait_seconds: number }
+        Returns: string
+      }
       admin_inbox_snapshot: {
         Args: { p_section?: string; p_view?: string; p_page?: number }
         Returns: Json

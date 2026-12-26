@@ -38,7 +38,10 @@ async function run() {
           <div id="main-content">{content}</div></>);
       };
     `},
-    write:false,bundle:true,jsx:"automatic",define:{"process.env.NODE_ENV":'"production"'},
+    write:false,bundle:true,jsx:"automatic",define:{
+      "process.env.NODE_ENV":'"production"',
+      "process.env.NEXT_PUBLIC_SITE_URL":JSON.stringify("https://beyimbattle.vercel.app")
+    },
     plugins:[{name:"fixture",setup(b){
       b.onResolve({filter:/^(next\/navigation|next\/link|@\/lib\/(auth|storage|supabase\/(client|server)))$/},a=>({path:a.path,namespace:"fixture"}));
       b.onLoad({filter:/.*/,namespace:"fixture"},()=>({contents:`
@@ -121,6 +124,14 @@ async function run() {
       if(width<1024) assert.ok(await page.locator(".rankings").evaluate(el=>el.scrollWidth<=el.clientWidth));
       await draw("/admin/tournaments");
       assert.equal(await page.locator(".mobile-dock a[href='/admin/matches']").count(),1);
+      if(width<1024){
+        for(const path of ["/admin/tournaments","/dashboard/wallet","/leaderboard"]){
+          await draw(path);
+          const tabs=page.locator(".mobile-dock a");
+          assert.equal(await tabs.count(),5);
+          for(const tab of await tabs.all()) await tab.tap({trial:true});
+        }
+      }
       assert.deepEqual(errors,[]);
       console.log(width,"PASS account navigation, wallet limits, history, form retention, inbox, rankings");
       await page.close();

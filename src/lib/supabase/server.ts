@@ -1,7 +1,27 @@
-import { createServerClient } from "@supabase/ssr";
+import { combineChunks, createServerClient, stringFromBase64URL } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import type { Database } from "@/types/database";
+
+// A background response may arrive after another player has signed in.
+// Read the SDK's chunked cookie without giving the SDK a refresh token or
+// a cookie writer. The route must authenticate this untrusted JWT remotely.
+export async function createPushClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const key = "sb-" + new URL(url).hostname.split(".")[0] + "-auth-token";
+  const snapshot = (await cookies()).getAll();
+  const raw = await combineChunks(key, name => snapshot.find(c => c.name === name)?.value);
+  if (!raw) return null;
+  let jwt: unknown;
+  try {
+    jwt = JSON.parse(raw.startsWith("base64-") ? stringFromBase64URL(raw.slice(7)) : raw)?.access_token;
+  } catch { return null; }
+  if (typeof jwt !== "string" || !jwt) return null;
+  const client = createSupabaseClient<Database>(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+  return { client, jwt };
+}
 
 export async function createClient() {
   const cookieStore = await cookies();

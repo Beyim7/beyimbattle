@@ -1,4 +1,6 @@
 "use client";
+
+import { authTransition, prepareOAuth } from "@/lib/player-push-browser";
 import {authDestination} from "@/lib/auth-destination";
 function destination(){
   return authDestination(new URLSearchParams(window.location.search).get("next"), "/dashboard");
@@ -48,7 +50,7 @@ export function RegisterForm() {
       const siteUrl =
         process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
 
-      const { data, error: signUpError } = await supabase.auth.signUp({
+      const { data, error: signUpError } = await authTransition(() => supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
@@ -58,7 +60,7 @@ export function RegisterForm() {
             full_name: fullName.trim() || undefined,
           },
         },
-      });
+      }));
 
       if (signUpError) {
         setError("Could not register. Check the details and password requirements.");
@@ -88,13 +90,12 @@ export function RegisterForm() {
     try {
       // Match the login flow: request a fresh Google account choice and ensure
       // any existing Supabase session cannot override the newly chosen user.
-      const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
-      if (signOutError) {
+      if (!await prepareOAuth(supabase.auth)) {
         setError("Could not end the previous session. Please retry.");
         return;
       }
 
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      const { error: oauthError } = await authTransition(() => supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
           // Return to the initiating host so the browser can send its PKCE
@@ -102,7 +103,7 @@ export function RegisterForm() {
           redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(destination())}`,
           queryParams: { prompt: "select_account" },
         },
-      });
+      }));
       if (oauthError) {
         setError("Could not start Google sign-in. Please retry.");
       }
