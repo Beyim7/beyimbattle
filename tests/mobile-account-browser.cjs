@@ -38,7 +38,10 @@ async function run() {
           <div id="main-content">{content}</div></>);
       };
     `},
-    write:false,bundle:true,jsx:"automatic",define:{"process.env.NODE_ENV":'"production"'},
+    write:false,bundle:true,jsx:"automatic",define:{
+      "process.env.NODE_ENV":'"production"',
+      "process.env.NEXT_PUBLIC_SITE_URL":JSON.stringify("https://beyimbattlezone.netlify.app")
+    },
     plugins:[{name:"fixture",setup(b){
       b.onResolve({filter:/^(next\/navigation|next\/link|@\/lib\/(auth|storage|supabase\/(client|server)))$/},a=>({path:a.path,namespace:"fixture"}));
       b.onLoad({filter:/.*/,namespace:"fixture"},()=>({contents:`
