@@ -1,11 +1,24 @@
 /* The shell reserves space for the device cutout and gesture bar. */
 .mobile-dock { display: none; }
+/* The Netlify Free badge occupies the bottom 64px, including its hit area. */
+@media (min-width: 1024px) {
+  body:has(> iframe#nl-badge-frame) > footer { padding-bottom: 64px; }
+}
 @media (max-width: 1023px) {
   :root {
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --dock: calc(66px + var(--safe-bottom));
     scroll-padding-block: calc(80px + var(--safe-top)) calc(var(--dock) + 1rem);
+  }
+  :root:has(> body > iframe#nl-badge-frame) {
+    --safe-bottom: max(64px, env(safe-area-inset-bottom, 0px));
+  }
+  body:has(> iframe#nl-badge-frame) .fixed:has(> [aria-labelledby="install-app-title"]) {
+    padding-bottom: calc(var(--safe-bottom) + .75rem);
+  }
+  body:has(> iframe#nl-badge-frame) [aria-labelledby="install-app-title"] {
+    max-height: 100%;
   }
   body {
     padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);

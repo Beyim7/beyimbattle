@@ -124,6 +124,21 @@ async function run() {
       if(width<1024) assert.ok(await page.locator(".rankings").evaluate(el=>el.scrollWidth<=el.clientWidth));
       await draw("/admin/tournaments");
       assert.equal(await page.locator(".mobile-dock a[href='/admin/matches']").count(),1);
+      if(width<1024){
+        // Include the transparent hit area around the hosting badge.
+        await page.evaluate(()=>{
+          const badge=document.createElement("iframe");
+          badge.id="nl-badge-frame";
+          badge.style.cssText="position:fixed;right:0;bottom:0;width:197px;height:64px;z-index:2147483647";
+          document.body.append(badge);
+        });
+        for(const path of ["/admin/tournaments","/dashboard/wallet","/leaderboard"]){
+          await draw(path);
+          const tabs=page.locator(".mobile-dock a");
+          assert.equal(await tabs.count(),5);
+          for(const tab of await tabs.all()) await tab.tap({trial:true});
+        }
+      }
       assert.deepEqual(errors,[]);
       console.log(width,"PASS account navigation, wallet limits, history, form retention, inbox, rankings");
       await page.close();
