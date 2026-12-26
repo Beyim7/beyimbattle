@@ -86,7 +86,15 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {/* Keep Bing verification in the initial head, ahead of streamed metadata. */}
         <meta name="msvalidate.01" content="1F1616A60DCCA19C9CF2F76F4698B16C" />
         <Script id="beyim-beforeinstallprompt-capture" strategy="beforeInteractive">
-          {`window.addEventListener("beforeinstallprompt", (event) => {
+          {`// Netlify's hosting comment adds whitespace that React cannot hydrate.
+          // Keep the comment and badge intact. Remove only that extra text node.
+          const gap = document.head.querySelector('meta[charset]')?.nextSibling;
+          if (gap?.nodeType === 3 && !gap.textContent.trim() &&
+              gap.nextSibling?.nodeType === 8 &&
+              gap.nextSibling.data.trimStart().startsWith("This site is hosted on Netlify.")) {
+            gap.remove();
+          }
+          window.addEventListener("beforeinstallprompt", (event) => {
             event.preventDefault();
             window.__beyimDeferredInstallPrompt = event;
           });`}

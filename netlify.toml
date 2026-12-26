@@ -6,7 +6,11 @@
   NODE_VERSION = "24"
   NEXT_TELEMETRY_DISABLED = "1"
 
-# Netlify automatically applies the Next.js adapter. Keep the root worker fresh.
+# Git builds need the Next.js adapter to package SSR, API routes and middleware.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+# Keep the root worker fresh.
 [[headers]]
   for = "/sw.js"
   [headers.values]
