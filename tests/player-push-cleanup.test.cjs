@@ -64,6 +64,24 @@ function fixture(){
   return {init,current,seen,state,faults};
 }
 
+test("logout waits for a slow mobile release before invalidating its verified session",async()=>{
+  const f=fixture(), api=f.init();
+  const session={user:{id:"A"},access_token:"fixture",refresh_token:"refresh"};
+  const auth={
+    getSession:async()=>({data:{session}}),
+    getUser:async()=>({data:{user:session.user}}),
+    admin:{signOut:async()=>{
+      f.seen.push("signed-out");
+      f.current.actor="signed-out";
+      return {error:null};
+    }}
+  };
+  f.current.delay=()=>new Promise(resolve=>setTimeout(resolve,1800));
+  assert.equal(await api.logoutWithPush("A",auth,"local",()=>()=>true),"signed-out");
+  assert.equal(f.current.sub,null);
+  assert.ok(f.seen.indexOf("unsubscribe") < f.seen.indexOf("signed-out"));
+});
+
 test("forced logout without storage verifies the binding and dismisses only player alerts",async()=>{
   const f=fixture();
   f.faults.add("storage");

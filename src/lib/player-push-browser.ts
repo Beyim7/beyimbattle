@@ -114,7 +114,17 @@ export async function logoutWithPush(actor: string | undefined, auth: BrowserAut
       });
     } catch { /* Auth revocation and independent server checks still apply. */ }
     if (!await matches()) return "changed";
-    await Promise.race([reconcilePush(actor, true), new Promise(resolve => setTimeout(resolve, 1500))]);
+    // Inspect, release and re-inspect each need the original session. Give
+    // mobile round trips time to finish, but never block sign-out indefinitely.
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        reconcilePush(actor, true),
+        new Promise<void>(resolve => { timeout = setTimeout(resolve, 6000); })
+      ]);
+    } finally {
+      clearTimeout(timeout);
+    }
     if (!await matches()) return "changed";
     if ((await auth.admin.signOut(jwt, scope)).error) return "failed";
     if (!await matches()) return "changed";
