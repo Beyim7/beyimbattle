@@ -110,7 +110,7 @@ export async function logoutWithPush(actor: string | undefined, auth: BrowserAut
       if (typeof session === "string") await fetch("/api/player-push", {
         method: "POST", credentials: "same-origin", redirect: "error", cache: "no-store",
         headers: { "Content-Type": "application/json", "X-Push-Actor": actor },
-        body: JSON.stringify({ action: "revoke", scope, session }), signal: AbortSignal.timeout(1500)
+        body: JSON.stringify({ action: "revoke", scope, session }), signal: AbortSignal.timeout(4000)
       });
     } catch { /* Auth revocation and independent server checks still apply. */ }
     if (!await matches()) return "changed";
@@ -120,7 +120,7 @@ export async function logoutWithPush(actor: string | undefined, auth: BrowserAut
     try {
       await Promise.race([
         reconcilePush(actor, true),
-        new Promise<void>(resolve => { timeout = setTimeout(resolve, 6000); })
+        new Promise<void>(resolve => { timeout = setTimeout(resolve, 9000); })
       ]);
     } finally {
       clearTimeout(timeout);

@@ -40,10 +40,11 @@ function fixture(){
       setItem:(k,v)=>{check("storage");state.set(k,v)},
       removeItem:k=>{check("storage");state.delete(k)}
     },
-    crypto:require("node:crypto"),AbortSignal,TextEncoder,setTimeout,clearTimeout,
+    crypto:require("node:crypto"),AbortSignal,TextEncoder,setTimeout,clearTimeout,atob,
     fetch:async(_,opts)=>{
       const body=JSON.parse(opts.body);
       check(body.action);
+      if(body.action==="revoke" && current.revoke) return current.revoke(body,opts.signal);
       assert.equal(body.endpoint,undefined);
       assert.match(body.fingerprint,/^[0-9a-f]{64}$/);
       if(opts.headers["X-Push-Actor"]!==current.actor)return new Response(null,{status:409});
@@ -64,9 +65,15 @@ function fixture(){
   return {init,current,seen,state,faults};
 }
 
-test("logout waits for a slow mobile release before invalidating its verified session",async()=>{
+test("logout waits for slow mobile revocation and release before invalidating its verified session",async()=>{
   const f=fixture(), api=f.init();
-  const session={user:{id:"A"},access_token:"fixture",refresh_token:"refresh"};
+  const payload=Buffer.from(JSON.stringify({session_id:"test-session"})).toString("base64url");
+  const session={user:{id:"A"},access_token:"fixture."+payload+".test",refresh_token:"refresh"};
+  f.current.revoke=async(body,signal)=>{
+    await new Promise(resolve=>setTimeout(resolve,1800));
+    if(!signal.aborted && body.session==="test-session" && body.scope==="local") f.seen.push("revoked");
+    return Response.json({enabled:false});
+  };
   const auth={
     getSession:async()=>({data:{session}}),
     getUser:async()=>({data:{user:session.user}}),
@@ -79,6 +86,8 @@ test("logout waits for a slow mobile release before invalidating its verified se
   f.current.delay=()=>new Promise(resolve=>setTimeout(resolve,1800));
   assert.equal(await api.logoutWithPush("A",auth,"local",()=>()=>true),"signed-out");
   assert.equal(f.current.sub,null);
+  assert.ok(f.seen.includes("revoked"));
+  assert.ok(f.seen.indexOf("revoked") < f.seen.indexOf("release"));
   assert.ok(f.seen.indexOf("unsubscribe") < f.seen.indexOf("signed-out"));
 });
 
