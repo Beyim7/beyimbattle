@@ -75,7 +75,7 @@ export default async function RulesPage() {
             1st (15), 2nd (12), 3rd (10), 4th (8), 5th (6), 6th (4), 7th (2), 8th (1).
           </p>
           <p className="mt-2 text-sm text-arena-muted">
-            For example, third place and four eliminations earn 14 points under standard scoring. Compare verified results on the <Link href="/leaderboard" className="text-brand hover:underline">PUBG Mobile leaderboard</Link>.
+            For example, third place and four eliminations earn 14 points under standard scoring. Confirmed tournament prizes determine the <Link href="/leaderboard" className="text-brand hover:underline">PUBG Mobile leaderboard</Link>.
           </p>
         </section>
 

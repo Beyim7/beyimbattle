@@ -192,11 +192,11 @@ async function measure(browser, width) {
     stage = "open leaderboard after reset";
     await page.locator(nav+' a[href="/leaderboard"]').first().click();
     await page.waitForURL(origin+"/leaderboard");
-    stage = "apply leaderboard mode";
+    stage = "search leaderboard by username";
     if (width < 768) await page.getByRole("button",{name:"Filters",exact:true}).click();
-    await page.locator('select[name=mode]').selectOption("solo");
+    await page.locator('input[name=q]').fill("sample");
     await page.getByRole("button",{name:"Filter",exact:true}).click();
-    await page.waitForURL(url=>url.pathname==="/leaderboard" && url.searchParams.get("mode")==="solo");
+    await page.waitForURL(url=>url.pathname==="/leaderboard" && url.searchParams.get("q")==="sample");
     assert.equal(documents, 1, "both filter forms must use client navigation");
     stage = "return home after filters";
     await page.locator(width >= 1024 ? 'header a[href="/"]' : '.mobile-dock a[href="/"]').first().click();

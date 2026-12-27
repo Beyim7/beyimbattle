@@ -1310,6 +1310,10 @@ export type Database = {
         Returns: number
       }
       admin_cancel_tournament: { Args: { p_id: string }; Returns: undefined }
+      prize_leaderboard: {
+        Args: { p_tournament?: string; p_season?: string; p_search?: string; p_limit?: number }
+        Returns: { entries: PrizeStanding[]; mine: PrizeStanding | null }
+      }
       total_prize_distributed: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -1743,3 +1747,5 @@ export const Constants = {
     Enums: {},
   },
 } as const
+
+export type PrizeStanding = { username: string; rank: number | null; tournaments_won: number; coins: string };

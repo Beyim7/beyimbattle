@@ -49,20 +49,21 @@ async function run() {
         export const requirePlayerContext=async()=>({user:{id:"one"},profile:{username:"SamplePlayer",pubg_uid:"123456789"}});
         export const getSignedStorageUrl=async()=>null;
         export const redirect=()=>{throw Error("Unexpected redirect")};
-        export const useRouter=()=>({refresh(){}});
+        export const useRouter=()=>({refresh(){},push(href){window.filterHref=href}});
         export const useLinkStatus=()=>({pending:false});
         export const usePathname=()=>window.path;
-        export const createClient=()=>({from(table) {
+        export const createClient=()=>({rpc(name){
+          if(name!=="prize_leaderboard") throw Error("Unexpected RPC");
+          return {abortSignal(){return {data:{entries:[{username:"LongPlayerNameWithoutSpaces",rank:1,tournaments_won:2,coins:"1500"}],
+            mine:{username:"fixture",rank:105,tournaments_won:1,coins:"100"}}}}};
+        },from(table) {
           const cup={id:"1",season:"Winter",slug:"fixture",title:"Synthetic Cup"};
           const data={tournaments:[cup],wallets:{balance:1000,reserved_balance:100},team_members:[],
             tournament_registrations:[{id:"entry",registration_status:"confirmed",
               tournaments:{...cup,status:"published",tournament_starts_at:"2030-08-01T12:00:00Z"}}],
-            match_results:[],notifications:[],wallet_transactions:[],
-            leaderboard_entries:[{id:"2",display_name:"LongPlayerNameWithoutSpaces",
-              mode:"solo",season:"Winter",wins:2,matches_played:3,kills:15,placement_points:20,
-              total_points:35,achievements:["Winner"],tournaments:cup}]};
+            match_results:[],notifications:[],wallet_transactions:[]};
           if(!(table in data)) throw Error("unexpected request");
-          return {abortSignal(){return this},select(){return this},neq(){return this},order(){return this},limit(){return this},
+          return {range(){return this},abortSignal(){return this},select(){return this},neq(){return this},order(){return this},limit(){return this},
             eq(){return this},or(){return this},in(){return this},single(){return this},maybeSingle(){return this},data:data[table],count:1};
         }});
       `}));
@@ -120,8 +121,17 @@ async function run() {
       }
       assert.equal(await page.locator(".inbox-item").count(),2);
       await draw("/leaderboard");
-      assert.equal(await page.locator('[data-label="Points"]').textContent(),"35");
-      if(width<1024) assert.ok(await page.locator(".rankings").evaluate(el=>el.scrollWidth<=el.clientWidth));
+      assert.equal(await page.locator('[data-label="Total Prize Won"]').textContent(),"1,500 Coins");
+      assert.match(await page.locator('[aria-label="Your standing"]').innerText(), /#105/);
+      assert.ok(await page.locator(".rankings").evaluate(el=>el.scrollWidth<=el.clientWidth));
+      assert.equal(await page.locator(".rankings tbody svg").count(),1);
+      assert.equal(await page.locator("select[name=mode]").count(),0);
+      await page.fill("input[name=q]", "player_105");
+      if(width<768) await page.getByRole("button",{name:"Filters",exact:true}).click();
+      await page.selectOption("select[name=season]", "Winter");
+      await page.selectOption("select[name=tournament]", "1");
+      await page.getByRole("button",{name:"Filter",exact:true}).click();
+      assert.equal(await page.evaluate(()=>window.filterHref),"/leaderboard?q=player_105&tournament=1&season=Winter");
       await draw("/admin/tournaments");
       assert.equal(await page.locator(".mobile-dock a[href='/admin/matches']").count(),1);
       if(width<1024){

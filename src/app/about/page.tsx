@@ -15,7 +15,7 @@ const questions = [
   ["Does choosing a slot confirm my entry?", "No. Submit the registration and check its status. Pending means the entry still needs review. Confirmed means your entry has been accepted."],
   ["Where do I find the room ID and password?", "Open Player Hub, select My Tournaments and find the relevant match. Eligible confirmed players can retrieve the details after release. A confirmed entry alone does not mean the room has been published."],
   ["Can a new teammate use an existing registration?", "No. Team room access follows the roster recorded at registration. Joining the team later does not give a replacement player access to that entry."],
-  ["How does the leaderboard work?", "Verified match results contribute to the standings. The leaderboard orders entries by total points, then wins and eliminations. You can filter by tournament, season or format."],
+  ["How does the leaderboard work?", "Players rank by confirmed tournament prizes, then tournaments won and username. Each tournament with a paid prize counts once. Search by username or filter by tournament and season."],
   ["What is a Coin?", "One Coin represents one PKR in the platform wallet. Deposit receipts are reviewed before Coins are credited. Withdrawals also require manual approval."],
   ["What does the Halal page explain?", "It describes the platform's Muhall team conditions, including free entry and prize restrictions. It also explains why qualified scholarly review matters."],
 ] as const;
@@ -37,7 +37,7 @@ export default function AboutPage() {
       </p>
       <p className="mt-3 text-base text-arena-text/90">
         After you sign in, use Player Hub to manage your team and track entries in My Tournaments.
-        When results are verified, check the <Link className="text-brand hover:underline" href="/leaderboard">leaderboard</Link> for points, wins and eliminations.
+        Check the <Link className="text-brand hover:underline" href="/leaderboard">leaderboard</Link> for confirmed tournament winnings.
       </p>
 
       <div className="mt-8 grid gap-6 sm:grid-cols-2">

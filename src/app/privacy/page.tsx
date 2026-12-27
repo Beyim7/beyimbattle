@@ -38,7 +38,7 @@ export default function PrivacyPage() {
             3. Public Esports Data
           </h2>
           <p className="mt-1">
-            Your username, PUBG IGN/UID, team rosters, and verified tournament standings are publicly visible on player profiles, team pages, and leaderboards. Your email address and wallet balance are never exposed publicly.
+            Your username, PUBG IGN/UID, team rosters, and verified tournament standings (including tournament prize totals in Coins) are publicly visible on player profiles, team pages, and leaderboards. Your email address and wallet balance are never exposed publicly.
           </p>
         </section>
         <p>For questions about information shown on your profile or in the <Link href="/leaderboard" className="text-brand hover:underline">public standings</Link>, <Link href="/contact" className="text-brand hover:underline">contact support</Link> with the page address. Leave out payment documents and login details.</p>

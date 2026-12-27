@@ -21,6 +21,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { PrizeTable } from "@/components/prize-table";
 import { PrizeStats } from "@/components/tournaments/prize-stats";
 import { Badge, statusToTone } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -159,15 +160,7 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
     navigationRead(signal => supabase.rpc("total_prize_distributed").abortSignal(signal))
       .then(result => result.error ? null : result.data)
       .catch(() => null),
-    navigationRead(signal => supabase
-      .from("leaderboard_entries")
-      .select("id,display_name,mode,kills,total_points,tournaments!inner(slug)")
-      .neq("tournaments.status", "draft")
-      .order("total_points", { ascending: false })
-      .order("wins", { ascending: false })
-      .order("kills", { ascending: false })
-      .order("id")
-      .limit(6).abortSignal(signal)),
+    navigationRead(signal => supabase.rpc("prize_leaderboard", { p_limit: 6 }).abortSignal(signal)),
   ]);
 
   const tournamentsError = active ? null : { code: "unavailable" };
@@ -308,7 +301,7 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
             <div className="mb-5 flex items-center justify-between">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.25em] text-brand">
-                  ● Top Performers
+                  ● Top Prize Winners
                 </p>
                 <h2 className="mt-1 font-display text-2xl font-black uppercase tracking-tight">
                   Leaderboard Preview
@@ -322,45 +315,12 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
               </Link>
             </div>
 
-            {failed("rankings", topLeaderboardError) ? <p role="alert">Rankings temporarily unavailable.</p> : !topLeaderboard || topLeaderboard.length === 0 ? (
+            {failed("rankings", topLeaderboardError) ? <p role="alert">Rankings temporarily unavailable.</p> : !topLeaderboard || topLeaderboard.entries.length === 0 ? (
               <div className="arena-panel rounded p-6 text-sm text-arena-muted">
-                Verified match points and top squads will appear here after the first lobby finishes.
+                Rankings appear after the first confirmed tournament payout.
               </div>
             ) : (
-              <div className="arena-panel overflow-x-auto rounded">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-arena-border text-[11px] uppercase tracking-wider text-arena-muted">
-                    <tr>
-                      <th scope="col" className="px-4 py-3">#</th>
-                      <th scope="col" className="px-4 py-3">Competitor</th>
-                      <th scope="col" className="px-4 py-3">Mode</th>
-                      <th scope="col" className="px-4 py-3 text-right">Kills</th>
-                      <th scope="col" className="px-4 py-3 text-right">Pts</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-arena-border">
-                    {topLeaderboard.map((row, idx) => (
-                      <tr key={row.id} className="hover:bg-arena-elevated/60">
-                        <td className="px-4 py-3 font-mono font-bold text-brand">
-                          {idx + 1}
-                        </td>
-                        <td className="px-4 py-3 font-semibold text-arena-text">
-                          {row.display_name}
-                        </td>
-                        <td className="px-4 py-3 font-mono text-xs uppercase text-arena-muted">
-                          {row.mode}
-                        </td>
-                        <td className="px-4 py-3 text-right font-mono">
-                          {row.kills}
-                        </td>
-                        <td className="px-4 py-3 text-right font-mono font-bold text-brand">
-                          {row.total_points}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <PrizeTable entries={topLeaderboard.entries} />
             )}
           </div>
         </div>
@@ -405,7 +365,7 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
               icon: Trophy,
               step: "04",
               title: "Follow the Standings",
-              desc: "Check your placement and elimination points after results are verified. Read the tournament rules for prize eligibility.",
+              desc: "Search the prize leaderboard by username to see your rank and confirmed tournament winnings.",
             },
           ].map((item) => {
             const Icon = item.icon;

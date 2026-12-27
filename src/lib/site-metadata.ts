@@ -6,7 +6,7 @@ export const brand = "BEYIM BATTLE ZONE";
 export const pages = {
   "/": ["PUBG Mobile Tournaments in Pakistan", "BEYIM BATTLE ZONE is a PUBG Mobile esports platform for players in Pakistan. Find Solo, Duo and Squad tournaments, check entry rules and follow results."],
   "/tournaments": ["Upcoming & Live PUBG Mobile Tournaments", "Find PUBG Mobile competitions in Pakistan by format, map and registration status. Compare start times, available slots, entry fees and prize pools."],
-  "/leaderboard": ["PUBG Mobile Leaderboard & Rankings", "Compare verified BEYIM BATTLE ZONE results by tournament, season or format. See how points, wins and eliminations determine player rankings."],
+  "/leaderboard": ["PUBG Mobile Leaderboard & Rankings", "See the top 100 PUBG Mobile prize winners. Search by username and compare confirmed tournament winnings in Coins by season or tournament."],
   "/rules": ["Tournament Rules & Scoring", "Review PUBG Mobile player ID rules, lobby check-in, fair play and the standard points for eliminations and placement."],
   "/halal": ["Halal Tournament Rules & Muhall Teams", "Read the platform's Muhall team conditions, free-entry rules, prize restrictions and notice about qualified scholarly review."],
   "/coins": ["Coins, Deposits & Withdrawals", "One Coin equals one Pakistani rupee (PKR). Check wallet limits, withdrawal fees and how to submit an Easypaisa or JazzCash receipt for manual review."],
@@ -19,7 +19,7 @@ export const pages = {
 export type PublicPath = keyof typeof pages;
 
 export function listingMetadata(path: "/leaderboard" | "/tournaments", params: Record<string, string | string[] | undefined>) {
-  const keys = path === "/tournaments" ? ["q", "mode", "status", "map"] : ["tournament", "mode", "season"];
+  const keys = path === "/tournaments" ? ["q", "mode", "status", "map"] : ["tournament", "q", "season", "mode"];
   const filtered = keys.some(key => [params[key]].flat().some(value => value?.trim()));
   const page = path === "/tournaments" && typeof params.page === "string" ? Number(params.page) : 1;
   if (!filtered && page > 1 && Number.isInteger(page) && Number.isSafeInteger(page * 12)) {
