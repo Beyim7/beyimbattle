@@ -1310,6 +1310,10 @@ export type Database = {
         Returns: number
       }
       admin_cancel_tournament: { Args: { p_id: string }; Returns: undefined }
+      total_prize_distributed: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       admin_distribute_prizes: {
         Args: { p_payouts: Json; p_tournament_id: string }
         Returns: undefined

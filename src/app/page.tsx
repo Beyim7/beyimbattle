@@ -21,7 +21,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { formatPkr } from "@/lib/utils";
+import { PrizeStats } from "@/components/tournaments/prize-stats";
 import { Badge, statusToTone } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -151,10 +151,14 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
   const [
     active,
     schedule,
+    distributed,
     { data: topLeaderboard, error: topLeaderboardError },
   ] = await Promise.all([
     tournamentsRequest,
     homeSchedule(supabase, now).catch(() => null),
+    navigationRead(signal => supabase.rpc("total_prize_distributed").abortSignal(signal))
+      .then(result => result.error ? null : result.data)
+      .catch(() => null),
     navigationRead(signal => supabase
       .from("leaderboard_entries")
       .select("id,display_name,mode,kills,total_points,tournaments!inner(slug)")
@@ -184,16 +188,7 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
     <>
       <ListingRefresh rendered={rendered} at={nextListingChange(tournaments, rendered)} />
       {/* TOURNAMENT STATISTICS BAR */}
-      <section className="arena-stats border-b border-arena-border bg-arena-surface">
-        <div className="mx-auto max-w-7xl px-4 py-4 text-center sm:px-6 sm:py-5">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-arena-muted">
-            Active Prize Pools
-          </p>
-          <p className="mt-1 break-words font-display text-xl font-black sm:text-2xl lg:text-3xl text-brand">
-            {totalPrizePool == null ? "Unavailable" : formatPkr(totalPrizePool)}
-          </p>
-        </div>
-      </section>
+      <PrizeStats key={rendered} active={totalPrizePool} initialDistributed={distributed} />
 
       {/* LIVE TOURNAMENTS (IF ANY) */}
       {liveTournaments.length > 0 && (
