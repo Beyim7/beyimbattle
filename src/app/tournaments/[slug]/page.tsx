@@ -146,7 +146,7 @@ export default async function TournamentDetailsPage({
           <h1 className="mt-3 font-display text-4xl font-black uppercase tracking-tight sm:text-5xl">
             {tournament.title}
           </h1>
-          <p className="mt-3 max-w-3xl text-sm text-arena-muted whitespace-pre-line">
+          <p className="mt-3 max-w-3xl text-sm text-arena-muted whitespace-pre-line [overflow-wrap:anywhere]">
             {tournament.description}
           </p>
 
@@ -235,9 +235,9 @@ export default async function TournamentDetailsPage({
           {/* Rules */}
           <section className="arena-panel rounded p-6">
             <h2 className="font-display text-2xl font-bold uppercase tracking-tight">
-              Tournament Rules
+              {prizeDist.length || !tournament.rules?.trim() ? "Tournament Rules" : "Instructions, Rules & Rewards"}
             </h2>
-            <div className="mt-3 whitespace-pre-line text-sm text-arena-muted">
+            <div className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-arena-text [overflow-wrap:anywhere]">
               {tournament.rules?.trim()
                 ? tournament.rules
                 : "Standard BEYIM Battle Zone competitive rules apply. No hacks. All players must join the room 10 minutes before start."}

@@ -72,7 +72,7 @@ export function TournamentsAdminClient({
   const [description, setDescription] = useState("");
   const [tournamentType, setTournamentType] = useState<"solo" | "duo" | "squad">("squad");
   const [entryFee, setEntryFee] = useState("0");
-  const [prizePool, setPrizePool] = useState("10000");
+  const [prizePool, setPrizePool] = useState("0");
   const [totalSlots, setTotalSlots] = useState("64");
   const [mapName, setMapName] = useState("Erangel");
   const [matchType, setMatchType] = useState<"TPP" | "FPP">("TPP");
@@ -88,7 +88,8 @@ export function TournamentsAdminClient({
   const [bannerUrl, setBannerUrl] = useState("");
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [bannerUploadStatus, setBannerUploadStatus] = useState<"idle" | "uploading" | "uploaded" | "failed" | "complete">("idle");
-  const [prizeText, setPrizeText] = useState("1st Place:5000\n2nd Place:3000\n3rd Place:2000");
+  const [manualSetup, setManualSetup] = useState(true);
+  const [prizeText, setPrizeText] = useState("");
 
   // Prize payout modal state
   const [payoutTournamentId, setPayoutTournamentId] = useState<string | null>(null);
@@ -140,6 +141,8 @@ export function TournamentsAdminClient({
     const pd = Array.isArray(t.prize_distribution)
       ? (t.prize_distribution as { rank: string; amount: number }[])
       : [];
+    // A manual tournament uses the existing public rules and no ranked awards.
+    setManualSetup(pd.length === 0);
     setPrizeText(pd.map((x) => `${x.rank}:${x.amount}`).join("\n"));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -154,7 +157,7 @@ export function TournamentsAdminClient({
     setDescription("");
     setTournamentType("squad");
     setEntryFee("0");
-    setPrizePool("10000");
+    setPrizePool("0");
     setTotalSlots("64");
     setMapName("Erangel");
     setMatchType("TPP");
@@ -170,7 +173,8 @@ export function TournamentsAdminClient({
     setBannerUrl("");
     setBannerFile(null);
     setBannerUploadStatus("idle");
-    setPrizeText("1st Place:5000\n2nd Place:3000\n3rd Place:2000");
+    setManualSetup(true);
+    setPrizeText("");
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -179,11 +183,13 @@ export function TournamentsAdminClient({
     setMessage("");
     if (loading) return;
     if (title.trim().length < 3 || !description.trim()) return setError("Enter a title of at least three characters and a description.");
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug.trim().toLowerCase())) return setError("Use lowercase letters, numbers and single hyphens for the URL.");
-    const amounts = parseTournamentAmounts(entryFee, prizePool, totalSlots, prizeText);
+    const computedSlug = (slug.trim() || slugify(title)).toLowerCase();
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(computedSlug)) return setError("Use lowercase letters, numbers and single hyphens for the URL.");
+    const amounts = parseTournamentAmounts(entryFee, prizePool, totalSlots, manualSetup ? "" : prizeText);
     if (!amounts) {
-      setError("Enter whole nonnegative fees and prizes, positive slots, and one rank:amount per prize line.");
-      return;
+      return setError(!manualSetup && parseTournamentAmounts(entryFee, prizePool, totalSlots, "")
+        ? "Use one award per line, such as Winner:5000, or choose Manual Tournament Setup for free text."
+        : "Enter whole PKR amounts of zero or more and a positive number of slots.");
     }
     if (!isValidTournamentEventOrder(regOpensAt, regClosesAt, startsAt)) {
       setError("Enter valid local dates and times in this order: registration opens, registration closes, then tournament starts. Registration may close at the start time.");
@@ -210,8 +216,6 @@ export function TournamentsAdminClient({
         resetFile(k => k + 1);
         setBannerUploadStatus("uploaded");
       }
-
-      const computedSlug = (slug.trim() || slugify(title)).toLowerCase();
 
       const { error: rpcErr } = await supabase.rpc("admin_save_tournament", {
         p_id: editingId,
@@ -372,10 +376,9 @@ export function TournamentsAdminClient({
             />
           </div>
           <div>
-            <Label htmlFor="t-slug">URL Slug *</Label>
+            <Label htmlFor="t-slug">{editingId ? "URL slug *" : "URL slug (defaults to title)"}</Label>
             <Input
-              id="t-slug" maxLength={140}
-              required
+              id="t-slug" maxLength={140} required={!!editingId}
               value={slug}
               onChange={(e) => setSlug(e.target.value)}
               placeholder="pakistan-champions-cup-s1"
@@ -446,6 +449,20 @@ export function TournamentsAdminClient({
           </div>
         </div>
         <h3 className="border-t border-arena-border pt-4 font-bold text-brand">02 / Prize &amp; Capacity</h3>
+        <div>
+          <Label htmlFor="t-setup">Tournament setup</Label>
+          <Select id="t-setup" value={manualSetup ? "manual" : "ranked"} onChange={e => setManualSetup(e.target.value === "manual")}>
+            <option value="manual">Manual Tournament Setup</option>
+            <option value="ranked">Ranked prize list</option>
+          </Select>
+          {manualSetup && (
+            <p className="mt-2 text-xs text-arena-muted">
+              Use 0 for free entry or no PKR prize pool. Only the numeric fields set the fee and pool.
+              Award Coins or pay prizes separately in Prize Distribution.
+              {prizeText.trim() && <strong className="block text-brand">Saving in manual mode removes the ranked prize list.</strong>}
+            </p>
+          )}
+        </div>
         <div className="grid gap-4 md:grid-cols-2">
           <div>
             <Label htmlFor="t-prize">Prize pool (PKR) *</Label>
@@ -460,7 +477,7 @@ export function TournamentsAdminClient({
           <div>
             <Label htmlFor="t-slots">Total player slots *</Label>
             <Input
-              id="t-slots" required
+              id="t-slots" required max={10000}
               type="number"
               min={1}
               value={totalSlots}
@@ -469,13 +486,26 @@ export function TournamentsAdminClient({
           </div>
         </div>
 
-          <div>
-            <Label htmlFor="t-prizedist">Prize Distribution (one rank:amount per line)</Label>
+          {!manualSetup && <div>
+            <Label htmlFor="t-prizedist">Ranked prizes (one award per line)</Label>
             <Textarea
               id="t-prizedist" placeholder="Winner:5000"
               rows={3}
               value={prizeText}
               onChange={(e) => setPrizeText(e.target.value)}
+            />
+          </div>}
+          <div>
+            <Label htmlFor="t-rules">{manualSetup ? "Player instructions, rules and rewards" : "Tournament rules and prize description"}</Label>
+            <p id="t-rules-help" className="mb-2 text-xs text-arena-muted">
+              Public text only. Explain entry, kill rewards and how winners are paid. Keep room passwords private.
+            </p>
+            <Textarea
+              id="t-rules" maxLength={12000} aria-describedby="t-rules-help"
+              rows={manualSetup ? 7 : 3}
+              value={rules}
+              onChange={e => setRules(e.target.value)}
+              placeholder={manualSetup ? "Giveaway Room\nFree Entry\n1 Kill = 50 Coins\n2 Kills = 100 Coins\n3 Kills = 150 Coins\nRewards are issued after results are verified." : "Include any payout conditions here."}
             />
           </div>
         <h3 className="border-t border-arena-border pt-4 font-bold text-brand">03 / Registration &amp; Schedule</h3>
@@ -523,20 +553,6 @@ export function TournamentsAdminClient({
               key={fileKey} type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={(e) => { setBannerFile(e.target.files?.[0] ?? null); setBannerUploadStatus("idle"); }}
-            />
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <Label htmlFor="t-rules">Tournament rules and prize description</Label>
-            <p className="text-xs text-arena-muted">Include any payout conditions in the public rules.</p>
-            <Textarea
-              id="t-rules" maxLength={12000}
-              rows={3}
-              value={rules}
-              onChange={(e) => setRules(e.target.value)}
-              placeholder="Screen recording mandatory for top 3..."
             />
           </div>
         </div>
