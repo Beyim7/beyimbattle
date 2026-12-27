@@ -3,6 +3,7 @@ import { deviceRequest, display, pushMessage } from "@/lib/player-push";
 import { sendPlayerPush, vapid } from "@/lib/send-player-push";
 import { confirmAtEdge, edgeConfigured } from "@/lib/player-push-edge";
 import { z } from "zod";
+import { noticeDestination } from "@/lib/manual-notice";
 
 // Enrollment uses Node crypto and web-push. The scheduled dispatcher stays on Supabase.
 export const runtime = "nodejs";
@@ -42,7 +43,11 @@ export async function POST(request: Request) {
   if (result.error) return new Response(null, { status: 503 });
   if (action === "verify" && result.data) {
     const binding = display.extend({ tag: z.string().regex(/^[a-f0-9]{64}$/) }).safeParse(result.data);
-    const latest = await client.auth.getUser(jwt);
+    const open = input.data.action === "verify" && input.data.open;
+    const [latest, route] = await Promise.all([
+      client.auth.getUser(jwt),
+      open ? db.rpc("manual_notice_destination", { p_job: open, p_user: user.id, p_session: sid.data }) : null
+    ]);
     if (!binding.success || latest.error || latest.data.user?.id !== user.id ||
         latest.data.user.is_anonymous || exp * 1000 <= Date.now() + 5000)
       return new Response(null, { status: 403 });
@@ -55,7 +60,8 @@ export async function POST(request: Request) {
     if (final.error || !checked.success || checked.data.generation !== binding.data.generation ||
         checked.data.tag !== binding.data.tag || exp * 1000 <= Date.now() + 5000)
       return new Response(null, { status: 403 });
-    return Response.json(checked.data, { headers: { "Cache-Control": "no-store" } });
+    const destination = route?.data && noticeDestination(route.data);
+    return Response.json(destination ? { ...checked.data, destination } : checked.data, { headers: { "Cache-Control": "no-store" } });
   }
   if (action === "inspect" && result.data) {
     return Response.json(result.data, { headers: { "Cache-Control": "no-store" } });

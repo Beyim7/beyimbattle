@@ -24,6 +24,8 @@ self.addEventListener("fetch", (event) => {
 });
 
 const inbox = "/dashboard/notifications";
+const destination = path => ["/dashboard", "/dashboard/tournaments", "/dashboard/teams",
+  "/dashboard/wallet", "/dashboard/settings"].includes(path) ? path : inbox;
 
 let generation = 0;
 self.addEventListener("message", (event) => {
@@ -109,13 +111,16 @@ self.addEventListener("notificationclick", (event) => {
     const started = Date.now();
     const sub = await self.registration.pushManager.getSubscription();
     if (!sub) return;
+    const open = /^player-[a-f0-9-]{36}$/.test(event.notification.tag) ? event.notification.tag.slice(7) : undefined;
     const check = await fetch("/api/player-push", {
       method: "POST", credentials: "same-origin", cache: "no-store", redirect: "error",
       headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(4000),
-      body: JSON.stringify({ action: "verify", endpoint: sub.endpoint }),
+      body: JSON.stringify({ action: "verify", endpoint: sub.endpoint, open }),
     });
-    if (!check.ok || (await check.json()).tag !== tag || current !== generation) return;
-    const url = new URL(inbox, self.location.origin);
+    if (!check.ok) return;
+    const checked = await check.json();
+    if (checked.tag !== tag || current !== generation) return;
+    const url = new URL(destination(checked.destination), self.location.origin);
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const active = await self.registration.pushManager.getSubscription();
     if (active?.endpoint !== sub.endpoint || current !== generation ||

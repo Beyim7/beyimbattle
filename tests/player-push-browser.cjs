@@ -11,7 +11,7 @@ test("registered Chrome worker fences clicks, survives updates and restart, fail
   const fs=require("node:fs"), path=require("node:path"), os=require("node:os");
   const profile=fs.mkdtempSync(path.join(os.tmpdir(),"bbz-sw-"));
   const source=fs.readFileSync("public/sw.js","utf8");
-  let version=1, offline=false, authorized=true, context;
+  let version=1, offline=false, authorized=true, context, destination;
   const used=new Set();
   const api=require("node:http").createServer(async(req,res)=>{
     res.setHeader("Cache-Control","no-store");
@@ -22,13 +22,14 @@ test("registered Chrome worker fences clicks, survives updates and restart, fail
     if(req.method==="POST"&&req.url==="/api/player-push"){
       if(offline)return req.socket.destroy();
       let raw="";for await(const chunk of req)raw+=chunk;
-      const {action,token,endpoint}=JSON.parse(raw);
+      const {action,token,endpoint,open}=JSON.parse(raw);
       if(!authorized || endpoint!=="https://web.push.apple.com/mock" ||
         (action==="display" && used.has(token))){
         res.statusCode=403;return res.end();
       }
       if(action==="display")used.add(token);
       return res.end(JSON.stringify({job:token,body:"private fixture",path:"/dashboard/wallet",
+        destination:action==="verify" && used.has(open) ? destination : undefined,
         tag:"b".repeat(64),generation:"a".repeat(64)}));
     }
     res.setHeader("Content-Type","text/html");res.end("<main>Test</main>");
@@ -64,7 +65,7 @@ test("registered Chrome worker fences clicks, survives updates and restart, fail
         const event=new Event(click?"notificationclick":"push");
         const work=[];
         event.waitUntil=p=>work.push(p);
-        if(click)event.notification={data:self.alerts[0].data,close(){}};
+        if(click)event.notification={data:self.alerts[0].data,tag:self.alerts[0].tag,close(){}};
         else event.data={json:()=>({action:"display",token})};
         self.dispatchEvent(event);
         await Promise.all(work);
@@ -96,6 +97,12 @@ test("registered Chrome worker fences clicks, survives updates and restart, fail
   authorized=true;
   assert.deepEqual(await click(),[1,1]);
   assert.equal(await first.evaluate(()=>self.windowsOpened[0]),origin+"/dashboard/notifications");
+  destination="/dashboard/teams";
+  assert.deepEqual(await click(),[1,2]);
+  assert.equal(await first.evaluate(()=>self.windowsOpened[1]),origin+"/dashboard/teams");
+  destination="https://example.invalid/";
+  assert.deepEqual(await click(),[1,3]);
+  assert.equal(await first.evaluate(()=>self.windowsOpened[2]),origin+"/dashboard/notifications");
   version++;
   const next=context.waitForEvent("serviceworker",{timeout:12000});
   await page.evaluate(async()=>{

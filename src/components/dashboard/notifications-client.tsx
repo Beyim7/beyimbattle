@@ -1,5 +1,7 @@
 "use client";
 import { LocalTime } from "@/components/ui/local-time";
+import Link from "@/components/ui/app-link";
+import { noticeDestination } from "@/lib/manual-notice";
 import { RoomNotificationLink } from "@/components/dashboard/room-notification-link";
 import { requestError } from "@/lib/query-status";
 
@@ -140,10 +142,15 @@ export function NotificationsClient({
                   <h2 className="font-bold text-arena-text">{n.title}</h2>
                   {!n.is_read && <Badge tone="brand">New</Badge>}
                   <span className="font-mono text-[11px] uppercase text-arena-muted">
-                    {n.notification_type}
+                    {noticeDestination(n.notification_type) ? "Admin message" : n.notification_type}
                   </span>
                 </div>
                 <p className="text-sm text-arena-muted"><NotificationBody item={n} /></p>
+                {noticeDestination(n.notification_type) && (
+                  <Link className="inline-block text-sm text-brand hover:underline" href={noticeDestination(n.notification_type)!}>
+                    Open {n.notification_type.slice(7)}
+                  </Link>
+                )}
                 <RoomNotificationLink matchId={n.room_match_id} />
                 <p className="font-mono text-[11px] text-arena-muted/80">
                   <LocalTime value={n.created_at} />

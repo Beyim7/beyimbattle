@@ -3,6 +3,7 @@ import { requireAdminContext } from "@/lib/auth";
 import Link from "@/components/ui/app-link";
 import { createClient } from "@/lib/supabase/server";
 import { NotificationsAdminClient } from "@/components/admin/notifications-admin-client";
+import { SendPlayerNotification } from "@/components/admin/send-player-notification";
 
 export const metadata = {
   title: "Admin Alerts & Support",
@@ -49,6 +50,7 @@ export default async function AdminNotificationsPage({ searchParams }: {
       {(valid(params.contact) || valid(params.ticket)) && (
         <Link href="/admin/notifications" className="text-sm text-brand hover:underline">Show recent requests</Link>
       )}
+      <SendPlayerNotification />
       <NotificationsAdminClient
         users={users ?? []}
         tickets={(tickets ?? []).map((t) => ({
