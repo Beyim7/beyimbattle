@@ -50,10 +50,10 @@ export default async function HomePage() {
           <div>
             <p className="arena-kicker">Pakistan &nbsp;/&nbsp; PUBG Mobile</p>
             <h1 className="arena-headline mt-6 font-display font-black uppercase">
-              <span className="sr-only">BEYIM BATTLE ZONE PUBG Mobile tournaments: </span>Drop in.<br /><span className="text-brand">Rise up.</span>
+              <span className="sr-only">PUBG Mobile tournaments in Pakistan on BEYIM BATTLE ZONE. </span>Drop in.<br /><span className="text-brand">Rise up.</span>
             </h1>
             <p className="mt-5 max-w-sm text-base leading-relaxed text-arena-text sm:text-lg">
-              Find PUBG Mobile tournaments in Pakistan. Compare Solo, Duo and Squad events by map, entry fee and start time.
+              BEYIM BATTLE ZONE is a PUBG Mobile esports platform for players in Pakistan. Find Solo, Duo and Squad tournaments.
             </p>
             <div className="hero-actions mt-7 flex flex-wrap gap-3">
               <Link href="/tournaments" className={buttonVariants({variant:"primary",size:"lg",className:"max-sm:w-full"})}>
@@ -380,6 +380,10 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
           <h2 className="mt-1 break-words font-display text-3xl font-black uppercase tracking-tight sm:text-4xl">
             How BEYIM BATTLE ZONE Works
           </h2>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-arena-muted">
+            Before you register, compare <Link className="text-brand hover:underline" href="/tournaments">tournament listings</Link> by map, start time and entry fee.
+            Check the <Link className="text-brand hover:underline" href="/halal">Muhall team conditions</Link> if your event uses that format.
+          </p>
         </div>
 
         <div className="steps-rail grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

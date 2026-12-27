@@ -1,5 +1,5 @@
-import { Breadcrumbs, JsonLd } from "@/components/site-schema";
-import { origin, publicMetadata } from "@/lib/site-metadata";
+import { Breadcrumbs } from "@/components/site-schema";
+import { publicMetadata } from "@/lib/site-metadata";
 import Image from "next/image";
 import { cache } from "react";
 import { viewerWallet } from "@/lib/viewer-wallet";
@@ -104,19 +104,8 @@ export default async function TournamentDetailsPage({
 
   return (
     <main className="tournament-detail mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      {isPublicEvent(tournament) && (
-        <>
-          <Breadcrumbs path="/tournaments" event={tournament} />
-          <JsonLd data={{
-            "@type": "SportsEvent",
-            name: tournament.title,
-            sport: tournament.game,
-            startDate: tournament.tournament_starts_at,
-            url: origin + "/tournaments/" + tournament.slug,
-            eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
-          }} />
-        </>
-      )}
+      {/* Online lobbies have no verified physical event venue. */}
+      {isPublicEvent(tournament) && <Breadcrumbs path="/tournaments" event={tournament} />}
       <ListingRefresh rendered={rendered} at={nextListingChange([tournament], rendered)} />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-sm font-bold text-brand">
         <Link href="/tournaments" className="hover:underline">← All tournaments</Link>

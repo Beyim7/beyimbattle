@@ -1,11 +1,14 @@
 import { Breadcrumbs, JsonLd } from "@/components/site-schema";
-import { pageMetadata } from "@/lib/site-metadata";
+import { origin, pageMetadata } from "@/lib/site-metadata";
 import Link from "@/components/ui/app-link";
 import { buttonVariants } from "@/components/ui/button";
 
 export const metadata = pageMetadata("/about");
 
 const questions = [
+  ["Can I check a tournament before creating an account?", "Yes. You can browse public listings, read the rules and check standings without signing in. Sign in when you are ready to register."],
+  ["What is Player Hub?", "Player Hub is your signed-in area. Use My Tournaments to check entries and match details, My Teams to manage your roster, and Notifications to read updates. Your wallet and account settings are also there."],
+  ["Which time zone should I use for registration?", "Tournament times are displayed in your device’s time zone. Check your device settings and look for the registration closing time. It can be earlier than the match start."],
   ["How do I find a tournament?", "Open Tournaments and filter by format, status or map. Open a listing to check its start time, registration window, entry fee, prize pool and rules."],
   ["How do I join a solo tournament?", "Sign in, enter your PUBG Mobile UID in your profile and open a solo tournament with registration open. Choose an available lobby slot and confirm your entry. Paid entries require enough Coins in your wallet."],
   ["Who registers a duo or squad?", "The captain selects a team with exactly two players for Duo or four for Squad. Every member needs a PUBG Mobile UID. The captain chooses a slot and submits the team registration."],
@@ -28,7 +31,13 @@ export default function AboutPage() {
         About BEYIM BATTLE ZONE
       </h1>
       <p className="mt-4 text-base text-arena-text/90">
-        BEYIM BATTLE ZONE is a PUBG Mobile tournament platform for players in Pakistan. Find competitions, register as a solo player or team, and follow verified match standings.
+        BEYIM BATTLE ZONE is a PUBG Mobile esports tournament platform serving players in Pakistan.
+        Browse <Link className="text-brand hover:underline" href="/tournaments">upcoming and live competitions</Link> and
+        compare maps, registration deadlines, entry fees and available slots before joining.
+      </p>
+      <p className="mt-3 text-base text-arena-text/90">
+        After you sign in, use Player Hub to manage your team and track entries in My Tournaments.
+        When results are verified, check the <Link className="text-brand hover:underline" href="/leaderboard">leaderboard</Link> for points, wins and eliminations.
       </p>
 
       <div className="mt-8 grid gap-6 sm:grid-cols-2">
@@ -65,7 +74,8 @@ export default function AboutPage() {
           <Link href="/halal">Muhall team conditions</Link>
           <Link href="/leaderboard">Verified standings</Link>
         </p>
-        <JsonLd data={{ "@type": "FAQPage", mainEntity: questions.map(([name, text]) => ({
+        <JsonLd data={{ "@type": "FAQPage", "@id": origin + "/about#player-questions",
+          isPartOf: { "@id": origin + "/about#webpage" }, mainEntity: questions.map(([name, text]) => ({
           "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text },
         })) }} />
       </section>

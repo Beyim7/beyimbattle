@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { Breadcrumbs } from "@/components/site-schema";
-import { pageMetadata } from "@/lib/site-metadata";
+import { listingMetadata } from "@/lib/site-metadata";
 import { navigationRead } from "@/lib/navigation-read";
 import { FilterForm, FilterPanel } from "@/components/ui/filter-panel";
 import { failed } from "@/lib/query-status";
@@ -12,7 +12,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 export async function generateMetadata({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  return pageMetadata("/leaderboard", Object.keys(await searchParams).length > 0);
+  return listingMetadata("/leaderboard", await searchParams);
 }
 
 export const dynamic = "force-dynamic";
@@ -33,10 +33,11 @@ export default async function LeaderboardPage({
       <div className="mb-8">
         <p className="arena-kicker">Verified standings</p>
         <h1 className="mt-2 font-display text-4xl font-black uppercase tracking-tight sm:text-5xl">
-          Official Leaderboard
+          PUBG Mobile Leaderboard
         </h1>
-        <p className="mt-2 hidden max-w-2xl text-sm md:block text-arena-muted">
-          Filter by tournament, season or format to compare verified results. Total points decide the order. If points are tied, more wins rank higher, then more eliminations. See the <Link className="text-brand hover:underline" href="/rules">scoring rules</Link>.
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-arena-muted">
+          Total points determine the standings. Wins break ties, followed by eliminations.
+          See the <Link className="text-brand hover:underline" href="/rules">scoring rules</Link> or <Link className="text-brand hover:underline" href="/tournaments">find a tournament</Link>.
         </p>
       </div>
 

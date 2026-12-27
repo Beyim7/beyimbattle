@@ -25,7 +25,7 @@ export function TournamentCard({ event, now }: { event: Entry; now: number }) {
           <Image src={banner} alt="" fill sizes="(min-width: 1280px) 390px, (min-width: 768px) 50vw, 100vw"
             unoptimized={!isStorageBanner(banner)} className="object-cover" />
         ) : (
-          <Image src="/images/hero-arena.jpg" fill alt="" sizes="100vw" className="object-cover" />
+          <Image src="/images/hero-arena.jpg" fill alt="" sizes="(min-width: 1280px) 390px, (min-width: 768px) 50vw, 100vw" className="object-cover" />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-arena-surface via-arena-bg/20 to-black/30" />
         <div className="absolute inset-x-4 bottom-3 flex flex-wrap items-center justify-between gap-2">

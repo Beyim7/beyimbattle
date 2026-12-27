@@ -10,8 +10,8 @@ export function Footer() {
           <div className="space-y-4 md:col-span-2">
             <BrandLogo href="/" />
             <p className="max-w-md text-sm text-arena-muted">
-              Pakistan&apos;s competitive PUBG Mobile esports arena. Built for verified lobbies,
-              transparent scoring, and PKR prize pools across Solo, Duo, and Squad formats.
+              BEYIM BATTLE ZONE hosts PUBG Mobile esports tournaments for players in Pakistan.
+              Explore Solo, Duo and Squad competitions and follow verified results.
             </p>
             <SupportLinks />
             <p className="font-mono text-xs uppercase tracking-[0.25em] text-brand">

@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
 const nextConfig: NextConfig = {
+  // Keep metadata in the initial head for crawlers, including link previews.
+  // This option replaces the Next.js default, so retain its non-bot UA names too.
+  htmlLimitedBots: /bot|spider|crawler|[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|yandex|sogou|tumblr|vkShare|quora link preview|ia_archiver|BingPreview|facebookexternalhit|facebookcatalog|WhatsApp|SkypeUriPreview|Yeti|googleweblight|ChatGPT-User|Claude-User|Perplexity-User/i,
   images: {
     remotePatterns: [
       {

@@ -3,7 +3,7 @@ import { getViewerContext } from "@/lib/auth";
 import { LoginForm } from "@/components/auth/login-form";
 
 export const metadata = {
-  title: "Sign In | BEYIM BATTLE ZONE",
+  title: "Sign In",
 };
 
 export default async function LoginPage({

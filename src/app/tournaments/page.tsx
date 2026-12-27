@@ -1,5 +1,5 @@
 import { Breadcrumbs } from "@/components/site-schema";
-import { pageMetadata } from "@/lib/site-metadata";
+import { listingMetadata } from "@/lib/site-metadata";
 import { Suspense } from "react";
 import { navigationRead } from "@/lib/navigation-read";
 import { FilterForm, FilterPanel } from "@/components/ui/filter-panel";
@@ -16,7 +16,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 export async function generateMetadata({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  return pageMetadata("/tournaments", Object.keys(await searchParams).length > 0);
+  return listingMetadata("/tournaments", await searchParams);
 }
 
 export const dynamic = "force-dynamic";
@@ -43,14 +43,15 @@ export default async function TournamentsPage({
 
   return (
     <main className="competition-screen mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-      <Breadcrumbs path="/tournaments" />
+      <Breadcrumbs path="/tournaments" page={q || mode || status || mapFilter ? 1 : page} />
       <div className="mb-8">
         <p className="arena-kicker">Competition calendar</p>
         <h1 className="mt-2 font-display text-4xl font-black uppercase tracking-tight sm:text-5xl">
           PUBG Mobile Tournaments
         </h1>
-        <p className="mt-2 hidden max-w-2xl text-sm md:block text-arena-muted">
-          Filter by Solo, Duo or Squad and look for open registration. Check the closing time and entry fee before choosing a slot. Times use your device time zone. Read the <Link href="/rules" className="text-brand hover:underline">tournament rules</Link> or see <Link href="/about#player-questions" className="text-brand hover:underline">how to register a team</Link>.
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-arena-muted">
+          Choose Solo, Duo or Squad and check when registration closes in your device’s time zone.
+          See the <Link href="/rules" className="text-brand hover:underline">tournament rules</Link> and <Link href="/about#player-questions" className="text-brand hover:underline">registration FAQ</Link>.
         </p>
       </div>
 
@@ -166,6 +167,14 @@ async function TournamentResults({ q, mode, status, mapFilter, page }: {
   }
   if (failed("tournament list", error)) throw new Error("Tournament list unavailable");
   const totalPages = Math.max(1, Math.ceil((count ?? 0) / pageSize));
+  function pageLink(number: number) {
+    const params = new URLSearchParams();
+    if (number > 1) params.set("page", String(number));
+    for (const [key, value] of Object.entries({ q, mode, status, map: mapFilter })) {
+      if (value) params.set(key, value);
+    }
+    return params.size ? "/tournaments?" + params.toString() : "/tournaments";
+  }
 
   return (
     <>
@@ -193,7 +202,7 @@ async function TournamentResults({ q, mode, status, mapFilter, page }: {
           {totalPages > 1 && (
             <div className="mt-8 flex items-center justify-center gap-3">
               {page > 1 && (
-                <Link href={`/tournaments?page=${page - 1}&q=${encodeURIComponent(q)}&mode=${encodeURIComponent(mode)}&status=${encodeURIComponent(status)}&map=${encodeURIComponent(mapFilter)}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                <Link href={pageLink(page - 1)} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                     Previous
                   </Link>
               )}
@@ -201,7 +210,7 @@ async function TournamentResults({ q, mode, status, mapFilter, page }: {
                 Page {page} of {totalPages}
               </span>
               {page < totalPages && (
-                <Link href={`/tournaments?page=${page + 1}&q=${encodeURIComponent(q)}&mode=${encodeURIComponent(mode)}&status=${encodeURIComponent(status)}&map=${encodeURIComponent(mapFilter)}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                <Link href={pageLink(page + 1)} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                     Next
                   </Link>
               )}

@@ -3,7 +3,7 @@ import { getViewerContext } from "@/lib/auth";
 import { RegisterForm } from "@/components/auth/register-form";
 
 export const metadata = {
-  title: "Register | BEYIM BATTLE ZONE",
+  title: "Register",
 };
 
 export default async function RegisterPage() {

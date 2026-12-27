@@ -1,4 +1,4 @@
-import { brand, origin } from "@/lib/site-metadata";
+import { brand, origin, pages } from "@/lib/site-metadata";
 import { failed } from "@/lib/query-status";
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
@@ -20,13 +20,12 @@ export const metadata: Metadata = {
     default: brand,
     template: "%s | BEYIM BATTLE ZONE",
   },
-  description:
-    "Find your lobby. Bring your squad. Earn your place. Competitive PUBG Mobile tournaments in Pakistan with PKR prize pools.",
+  description: pages["/"][1],
   manifest: "/manifest.webmanifest",
   applicationName: brand,
   appleWebApp: {
     capable: true,
-    title: "BEYIM BATTLE",
+    title: brand,
     statusBarStyle: "black-translucent",
   },
   icons: {
