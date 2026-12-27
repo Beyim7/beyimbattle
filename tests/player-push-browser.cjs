@@ -82,6 +82,10 @@ test("registered Chrome worker fences clicks, survives updates and restart, fail
   assert.deepEqual(await push(first),[1,0]);
   const alert=await first.evaluate(()=>self.alerts[0]);
   assert.equal(alert.body,"You have a new notification.");
+  assert.equal(alert.title,"BEYIM BATTLE ZONE");
+  assert.equal(alert.icon,"/icons/app-v2-192.png");
+  assert.equal(alert.badge,"/icons/push-badge.png");
+  assert.ok(fs.existsSync("public"+alert.badge));
   assert.doesNotMatch(JSON.stringify(alert),/private fixture|wallet/);
   await page.evaluate(()=>new Promise(start=>navigator.locks.request("bbz.auth.transition",()=>
     new Promise(resolve=>{window.release=resolve;start()}))));
@@ -248,6 +252,37 @@ test("Chrome retries a lapsed permit and staff tabs discard only local subscript
     assert.notEqual(state.active,saved);
     assert.equal(state.rows.get(hash(state.active)).owner,"A");
   }
+});
+
+test("initial worker startup, offline status, reconnect and revoked permission",async t=>{
+  const {state,tab}=await fixture(t);
+  const p=await tab("A");
+  await p.evaluate(async()=>{
+    Notification.permission="granted";
+    await enable();
+    const sw=navigator.serviceWorker;
+    sw.getRegistration=async()=>undefined;
+    sw.ready=new Promise(resolve=>window.activate=()=>{
+      sw.getRegistration=async()=>worker;
+      resolve(worker);
+    });
+    mount();
+  });
+  const status=text=>p.getByText(new RegExp("Subscription: "+text)).waitFor({timeout:5000});
+  await status("Unverified");
+  await p.evaluate(()=>activate());
+  await status("On");
+  state.down=true;
+  await p.evaluate(()=>dispatchEvent(new Event("online")));
+  await p.getByText(/Could not check/).waitFor({timeout:5000});
+  await status("Unverified");
+  state.down=false;
+  await p.evaluate(()=>dispatchEvent(new Event("online")));
+  await status("On");
+  await p.evaluate(()=>{Notification.permission="denied";document.dispatchEvent(new Event("visibilitychange"))});
+  await status("Off");
+  assert.equal(await p.locator("button").count(),0);
+  assert.equal(state.seq,1);
 });
 
 test("mobile opt-in, disable, denied permission and iOS install guidance",async t=>{

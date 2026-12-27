@@ -46,7 +46,7 @@ export default async function DashboardNotificationsPage({ searchParams }: { sea
       </div>
 
       {publicKey && (
-          <PlayerPushSettings player={viewer.user.id} publicKey={publicKey} />
+          <PlayerPushSettings key={viewer.user.id} player={viewer.user.id} publicKey={publicKey} />
         )}
 
       <NotificationsClient

@@ -78,6 +78,7 @@ self.addEventListener("push", (event) => {
           body: confirm ? "Device notifications enabled." : "You have a new notification.",
           tag: "player-" + payload.token,
           icon: "/icons/app-v2-192.png",
+          badge: "/icons/push-badge.png",
           data: { path: inbox, binding: binding.tag },
         });
         if (current === generation) return true;
