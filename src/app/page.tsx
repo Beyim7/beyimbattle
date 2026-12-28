@@ -3,6 +3,7 @@ import { pageMetadata } from "@/lib/site-metadata";
 import { navigationRead } from "@/lib/navigation-read";
 import { Suspense } from "react";
 import { TournamentCard } from "@/components/tournaments/tournament-card";
+import { PublicMatches } from "@/components/single-matches/public-matches";
 import { ListingRefresh } from "@/components/tournaments/listing-refresh";
 import { getViewerContext } from "@/lib/auth";
 import { LocalTime } from "@/components/ui/local-time";
@@ -182,6 +183,10 @@ async function HomeFeed({ supabase, now, tournamentsRequest }: {
       <ListingRefresh rendered={rendered} at={nextListingChange(tournaments, rendered)} />
       {/* TOURNAMENT STATISTICS BAR */}
       <PrizeStats key={rendered} active={totalPrizePool} initialDistributed={distributed} />
+
+      <Suspense fallback={<p className="mx-auto max-w-7xl px-4 pt-10 text-arena-muted" role="status">Loading Single Matches…</p>}>
+        <PublicMatches home />
+      </Suspense>
 
       {/* LIVE TOURNAMENTS (IF ANY) */}
       {liveTournaments.length > 0 && (

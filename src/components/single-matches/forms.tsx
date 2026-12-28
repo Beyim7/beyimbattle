@@ -30,7 +30,10 @@ export function MatchForm({
   );
   return (
     <form
-      className={panel}
+      className={
+        panel +
+        " [&_label]:min-w-0 [&_label]:space-y-1.5 [&_small]:block [&_small]:text-xs [&_small]:text-arena-muted"
+      }
       onSubmit={async (e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
@@ -70,6 +73,14 @@ export function MatchForm({
       }}
     >
       <h2 className={heading}>{m ? "Edit match" : "New Single Match"}</h2>
+      <p className="text-arena-muted">
+        {!m && "Save a private draft first. "}These details are for signed-in
+        players. Public listings require separate approval. Enter room details
+        only in Room management.
+      </p>
+      <h3 className="border-t border-arena-border pt-4 font-bold text-brand">
+        Match details
+      </h3>
       {locked && (
         <p>Mode and fee are fixed once registration history exists.</p>
       )}
@@ -122,8 +133,13 @@ export function MatchForm({
           />
           <small>Leave blank to close at start.</small>
         </label>
+      </div>
+      <h3 className="border-t border-arena-border pt-4 font-bold text-brand">
+        Slots &amp; costs
+      </h3>
+      <div className={grid}>
         <label>
-          Maximum {mode === "Solo" ? "players" : "teams"}
+          Total slots ({mode === "Solo" ? "players" : "teams"})
           <Input
             required
             type="number"
@@ -132,9 +148,18 @@ export function MatchForm({
             max={100}
             defaultValue={m?.capacity}
           />
+          <small>
+            One slot per{" "}
+            {mode === "Solo"
+              ? "player"
+              : mode === "Duo"
+                ? "two-player team"
+                : "four-player team"}
+            . Pending entries reserve a slot.
+          </small>
         </label>
         <label>
-          Coins per {mode === "Solo" ? "player" : "team"}
+          Entry fee · Coins per {mode === "Solo" ? "player" : "team"}
           <Input
             readOnly={locked}
             required
@@ -163,8 +188,11 @@ export function MatchForm({
           limit.
         </small>
       </label>
+      <h3 className="border-t border-arena-border pt-4 font-bold text-brand">
+        Player information
+      </h3>
       <label className="block">
-        Description & rules
+        Entry instructions &amp; rules
         <Textarea
           required
           name="rules"
@@ -175,7 +203,7 @@ export function MatchForm({
         />
       </label>
       <label className="block">
-        Prize information (optional)
+        Player rewards (optional)
         <Textarea
           name="prizes"
           rows={2}

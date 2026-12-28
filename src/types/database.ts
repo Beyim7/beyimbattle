@@ -1247,6 +1247,18 @@ export type Database = {
       public_team_count: { Row: { team_count: number }; Relationships: [] }
     }
     Functions: {
+      single_match_listing_review: {
+        Args: { p_event: string; p_revision: number; p_action: string; p_data: Json }
+        Returns: undefined
+      }
+      single_match_upcoming: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: {
+          id: string; title: string; mode: "Solo" | "Duo" | "Squad"; map: string
+          starts: string; deadline: string; status: "Upcoming" | "Registration Closed"
+          capacity: number; used: number; confirmed: number; fee: number; prizes: string
+        }[]
+      }
       single_match_list: {
         Args: { p_admin: boolean; p_history: boolean; p_offset: number; p_detail?: string }
         Returns: Json

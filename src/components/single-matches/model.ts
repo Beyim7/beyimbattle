@@ -1,4 +1,16 @@
-import type { Json } from "@/types/database";
+import type { Database, Json } from "@/types/database";
+
+export const listingChangeKey = "single-match-listing-change";
+export function signalListingChange() {
+  try {
+    localStorage.setItem(listingChangeKey, String(Date.now()));
+  } catch {
+    // Restricted storage still has focus, navigation and deadline recovery.
+  }
+}
+
+export type Listing =
+  Database["public"]["Functions"]["single_match_upcoming"]["Returns"][number];
 
 export type Entry = {
   id: string;
@@ -18,22 +30,16 @@ export type Entry = {
     | null;
   names: string[];
 };
-export type Match = {
-  id: string;
-  title: string;
-  mode: "Solo" | "Duo" | "Squad";
-  map: string;
-  starts: string;
-  deadline: string;
-  capacity: number;
-  used: number;
+export type Match = Omit<Listing, "status"> & {
+  public_title?: string | null;
+  public_rewards?: string;
+  listing_approved?: boolean;
+  revoked: boolean;
   hasEntries: boolean;
   myHistory: { at: string; state: string; payment: string | null }[];
-  fee: number;
   budget: number;
   captainEntry: string | null;
   rules: string;
-  prizes: string;
   revision: number;
   status: string;
   room: string;

@@ -1,7 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Gamepad2, RefreshCw } from "lucide-react";
+import { signalListingChange } from "./model";
+import { Badge } from "@/components/ui/badge";
+import { cardStyle, EntryFee, MatchCard, Slots } from "./match-card";
+import {
+  CalendarClock,
+  Crosshair,
+  KeyRound,
+  Plus,
+  RefreshCw,
+  Trophy,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
@@ -32,6 +42,10 @@ function useReached(instant: string) {
 }
 
 function Room({ m, admin, run }: { m: Match; admin: boolean; run: Run }) {
+  const saved = m.room !== "Not Created";
+  const published = m.room === "Published";
+  const [editing, edit] = useState(!saved);
+  const held = m.used - m.confirmed;
   const [credentials, setCredentials] = useState<{
     code: string;
     password: string;
@@ -115,13 +129,44 @@ function Room({ m, admin, run }: { m: Match; admin: boolean; run: Run }) {
       if (token === generation.current) setLoading(false);
     }
   }
+  const state = !saved
+    ? "Draft"
+    : published
+      ? "Published"
+      : m.revoked
+        ? "Revoked"
+        : "Ready";
+  function conceal() {
+    generation.current++;
+    setCredentials(null);
+    setLoading(false);
+    setFailed(false);
+  }
   return (
-    <section className={panel}>
-      <h3 className={heading}>
-        Room {admin ? "management" : ""} ·{" "}
-        <span className="text-brand">{m.room}</span>
-      </h3>
-      {admin && (
+    <section className={panel} id="single-room">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className={heading + " flex items-center gap-2"}>
+          <KeyRound size={18} className="text-brand" aria-hidden />
+          {admin ? "Room management" : "Private room"}
+        </h3>
+        <Badge tone={published ? "brand" : "neutral"}>
+          {admin || published ? state : "Not published"}
+        </Badge>
+      </div>
+      <p className="text-arena-muted">
+        {admin
+          ? published
+            ? "Confirmed players can view this room. Replacing details updates access immediately."
+            : m.revoked
+              ? "Player access revoked. Change the password in PUBG Mobile and save it here before sharing again."
+              : saved
+                ? "Only administrators can preview these details until you publish."
+                : "Create the room in PUBG Mobile first. Saving keeps the details private."
+          : published
+            ? "Only share these details with your registered roster."
+            : "Your slot is confirmed. Refresh here when the room is published."}
+      </p>
+      {admin && editing && (
         <form
           ref={editor}
           autoComplete="off"
@@ -145,14 +190,23 @@ function Room({ m, admin, run }: { m: Match; admin: boolean; run: Run }) {
               form.reset();
           }}
         >
-          <p>
-            Prepare the room in PUBG Mobile. Keep credentials out of the public
-            rules.
-          </p>
+          {saved && (
+            <p>
+              Enter both values. The current room stays{" "}
+              {published ? "published" : "private"} until you save.
+            </p>
+          )}
           <div className={grid}>
             <label>
               Room ID
-              <Input name="code" required pattern="\S+" maxLength={64} />
+              <Input
+                name="code"
+                required
+                spellCheck={false}
+                pattern="\S+"
+                maxLength={64}
+                placeholder="Room ID from PUBG Mobile"
+              />
             </label>
             <label>
               Room password
@@ -166,38 +220,90 @@ function Room({ m, admin, run }: { m: Match; admin: boolean; run: Run }) {
               />
             </label>
           </div>
-          <Button type="submit" variant="secondary">
-            {m.room === "Not Created" ? "Save room" : "Replace credentials"}
-          </Button>
+          <div className={actions}>
+            <Button type="submit">
+              {saved ? "Replace credentials" : "Save room"}
+            </Button>
+            {saved && (
+              <Button variant="secondary" onClick={() => edit(false)}>
+                Discard changes
+              </Button>
+            )}
+          </div>
         </form>
       )}
-      <div className={actions}>
-        {admin && m.room === "Ready" && (
-          <Button
-            onClick={() =>
-              run("show", {}, "Publish this room to confirmed players?")
-            }
-          >
-            Publish credentials
-          </Button>
-        )}
-        {admin && m.room === "Published" && (
-          <Button variant="danger" onClick={() => run("hide")}>
-            Hide room
-          </Button>
-        )}
-        {m.room !== "Not Created" && (admin || m.room === "Published") && (
+      {saved && (admin || published) && (!admin || !editing) && (
+        <div className={actions}>
           <Button
             variant="secondary"
             loading={loading}
-            onClick={() => (credentials ? setCredentials(null) : reveal())}
+            onClick={() => (credentials ? conceal() : reveal())}
           >
-            {credentials ? "Conceal" : "View credentials"}
+            {credentials
+              ? "Conceal"
+              : admin
+                ? "Preview credentials"
+                : "View credentials"}
           </Button>
-        )}
-      </div>
+          {admin && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                conceal();
+                edit(true);
+              }}
+            >
+              Edit credentials
+            </Button>
+          )}
+          {admin && !published && (
+            <Button
+              disabled={!m.confirmed || held > 0}
+              onClick={() => {
+                conceal();
+                void run(
+                  "show",
+                  {},
+                  "Publish the saved room for " +
+                    m.title +
+                    " to confirmed players and notify them?",
+                );
+              }}
+            >
+              Publish credentials
+            </Button>
+          )}
+        </div>
+      )}
+      {admin && published && (
+        <Button
+          variant="danger"
+          onClick={() => {
+            conceal();
+            void run(
+              "hide",
+              {},
+              "Revoke access for " +
+                m.title +
+                "? Players may remember the password. Rotate it in PUBG Mobile.",
+            );
+          }}
+        >
+          Hide room · Revoke access
+        </Button>
+      )}
+      {admin && !published && (held > 0 || !m.confirmed) && (
+        <p className="text-sm text-amber-200">
+          {held > 0
+            ? "Resolve all pending entries before publishing."
+            : "Confirm at least one registration before publishing."}
+        </p>
+      )}
       {credentials && (
-        <div className="space-y-2 rounded bg-arena-bg p-3">
+        <div
+          className="space-y-2 rounded border border-brand/30 bg-arena-bg p-4 font-mono"
+          translate="no"
+        >
           <p>
             Room ID · <strong>{credentials.code}</strong>
           </p>
@@ -232,6 +338,16 @@ function Registration({
             ? "Slot reserved · Awaiting manual fee verification"
             : "Registration confirmed"}
         </p>
+        {m.mine === "Confirmed" && m.fee > 0 && (
+          <p>Payment verified · {m.fee.toLocaleString("en-US")} Coins</p>
+        )}
+        {m.mine === "Confirmed" &&
+          ["Upcoming", "Registration Closed"].includes(m.status) && (
+            <p className="text-arena-muted">
+              Return here for room details when the administrator publishes
+              them.
+            </p>
+          )}
         {m.captainEntry && m.status === "Upcoming" && !expired && (
           <div>
             <Button
@@ -305,12 +421,17 @@ function Registration({
 
 function Decisions({ m, run }: { m: Match; run: Run }) {
   return (
-    <section className="space-y-4">
+    <section className={panel} id="single-entries">
       <h3 className={heading}>Registrations · {m.used} active</h3>
-      <p className="text-arena-muted">
-        Names are recorded at registration. Verify external payments against the
-        original provider record.
-      </p>
+      {!m.entries.length ? (
+        <p className="text-arena-muted">No registrations yet.</p>
+      ) : (
+        <p className="text-arena-muted">
+          Names reflect the roster at registration.
+          {m.fee > 0 &&
+            " Verify payment against the original provider record before confirming."}
+        </p>
+      )}
       {m.entries.map((x) => {
         const pending =
           !x.closed &&
@@ -323,7 +444,7 @@ function Decisions({ m, run }: { m: Match; run: Run }) {
         return (
           <div
             key={x.id}
-            className="space-y-3 border-b border-arena-border pb-4"
+            className="space-y-3 border-t border-arena-border pt-4"
           >
             <strong>{x.label}</strong> ·{" "}
             {x.names.map((n) => "@" + n).join(", ")} ·{" "}
@@ -484,6 +605,91 @@ function Decisions({ m, run }: { m: Match; run: Run }) {
   );
 }
 
+function PublicListing({ m, run }: { m: Match; run: Run }) {
+  const [title, setTitle] = useState(m.public_title ?? "");
+  const [rewards, setRewards] = useState(m.public_rewards ?? "");
+  const dirty =
+    title !== (m.public_title ?? "") || rewards !== (m.public_rewards ?? "");
+  return (
+    <div className="space-y-3 border-b border-arena-border pb-5">
+      <h3 className={heading}>Public listing</h3>
+      <p className="text-arena-muted">
+        {m.listing_approved
+          ? "Visible to everyone. Saving edits removes this listing until approved again."
+          : "Hidden from visitors. Save and review before approving."}{" "}
+        Never include names, payment or room details.
+      </p>
+      <label className="block">
+        Public title
+        <Input
+          name="publicTitle"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          maxLength={100}
+        />
+      </label>
+      <label className="block">
+        Public reward summary (optional)
+        <textarea
+          name="publicRewards"
+          className="block w-full rounded border border-arena-border bg-black/30 p-3"
+          value={rewards}
+          onChange={(e) => setRewards(e.target.value)}
+          maxLength={500}
+        />
+      </label>
+      {!dirty && m.public_title && (
+        <div className="whitespace-pre-wrap break-words rounded bg-black/30 p-3">
+          <strong>{title}</strong>
+          <p>{rewards}</p>
+        </div>
+      )}
+      <div className={actions}>
+        <Button
+          disabled={!dirty || title.trim().length < 3}
+          onClick={() =>
+            run(
+              "listing_save",
+              { title: title.trim(), rewards: rewards.trim() },
+              m.listing_approved
+                ? "Remove the public listing and save these edits for review?"
+                : undefined,
+            )
+          }
+        >
+          Save listing
+        </Button>
+        {m.listing_approved ? (
+          <Button
+            onClick={() =>
+              run(
+                "listing_revoke",
+                {},
+                "Hide this listing from all visitors? Unsaved edits will be lost.",
+              )
+            }
+          >
+            Revoke listing
+          </Button>
+        ) : (
+          <Button
+            disabled={dirty || !m.public_title}
+            onClick={() =>
+              run(
+                "listing_approve",
+                { title, rewards, confirmed: true },
+                "I have reviewed this exact title and reward summary. Publish them to everyone, including signed-out visitors?",
+              )
+            }
+          >
+            Approve listing
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Management({
   m,
   run,
@@ -496,7 +702,27 @@ function Management({
   const stage = m.status;
   const started = useReached(m.starts);
   return (
-    <>
+    <section className={panel}>
+      {[
+        "Upcoming",
+        "Registration Closed",
+        "Room Ready",
+        "Room Published",
+      ].includes(stage) && (
+        <PublicListing key={m.id + ":" + m.revision} m={m} run={run} />
+      )}
+      <h3 className={heading}>Match controls</h3>
+      <p className="text-arena-muted">
+        {stage === "Draft"
+          ? "Publish for signed-in players. The public listing requires separate approval."
+          : stage === "Upcoming"
+            ? "Close registration before setting up the private room."
+            : stage === "Room Published"
+              ? "Start the match at the scheduled time. Record results once play ends."
+              : stage === "Live"
+                ? "Review final standings below. Confirm payouts separately in History."
+                : "Check registrations and prepare the room. Publish credentials to unlock the live match."}
+      </p>
       <div className={actions}>
         {stage !== "Live" && (
           <Button variant="secondary" onClick={edit}>
@@ -504,7 +730,19 @@ function Management({
           </Button>
         )}
         {stage === "Draft" && (
-          <Button onClick={() => run("publish")}>Publish match</Button>
+          <Button
+            onClick={() =>
+              run(
+                "publish",
+                {},
+                "List " +
+                  m.title +
+                  " for signed-in players and open registration? Public listing approval is separate.",
+              )
+            }
+          >
+            Publish match
+          </Button>
         )}
         {stage === "Upcoming" && (
           <Button
@@ -522,12 +760,30 @@ function Management({
               or decline.
             </p>
           ) : (
-            <Button variant="secondary" onClick={() => run("unpublish")}>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                run(
+                  "unpublish",
+                  {},
+                  "Remove this match from public listings and return it to Draft?",
+                )
+              }
+            >
               Unpublish
             </Button>
           ))}
         {stage === "Room Published" && (
-          <Button disabled={!started} onClick={() => run("live")}>
+          <Button
+            disabled={!started}
+            onClick={() =>
+              run(
+                "live",
+                {},
+                "Start " + m.title + "? Match details will be locked.",
+              )
+            }
+          >
             {started ? "Go live" : "Go live at start time"}
           </Button>
         )}
@@ -546,9 +802,7 @@ function Management({
           Cancel match
         </Button>
       </div>
-      <Decisions m={m} run={run} />
-      {stage === "Live" && <Complete m={m} run={run} />}
-    </>
+    </section>
   );
 }
 
@@ -577,7 +831,39 @@ function sessionKey(
   return null;
 }
 
-export function SingleMatches({ admin }: { admin: boolean }) {
+function BoardCard({
+  m,
+  admin,
+  history,
+  open,
+}: {
+  m: Match;
+  admin: boolean;
+  history: boolean;
+  open: () => void;
+}) {
+  const expired = useReached(m.deadline);
+  return (
+    <button type="button" className={cardStyle} onClick={open}>
+      <MatchCard
+        m={m}
+        admin={admin}
+        mine={history ? null : m.mine}
+        expired={expired}
+      />
+    </button>
+  );
+}
+
+export function SingleMatches({
+  admin,
+  initialMatch,
+}: {
+  admin: boolean;
+  initialMatch?: string;
+}) {
+  const linkedMatch = useRef(initialMatch);
+  const top = useRef<HTMLHeadingElement>(null);
   const [board, setBoard] = useState<Board>();
   const [selected, select] = useState("");
   const [editing, edit] = useState(false);
@@ -592,6 +878,12 @@ export function SingleMatches({ admin }: { admin: boolean }) {
   const lock = useRef(false);
   const sequence = useRef(0);
   const match = board?.matches.find((m) => m.id === selected);
+  useEffect(() => {
+    // Opening a card far down the schedule should start at the new view.
+    if (top.current && top.current.getBoundingClientRect().top < 0) {
+      top.current.scrollIntoView({ block: "start" });
+    }
+  }, [selected, editing, history, offset]);
   const load = useCallback(
     async (detail?: string) => {
       const seq = ++sequence.current;
@@ -637,7 +929,7 @@ export function SingleMatches({ admin }: { admin: boolean }) {
     [admin, history, offset],
   );
   useEffect(() => {
-    if (initialized) void load();
+    if (initialized) void load(linkedMatch.current);
   }, [initialized, load]);
   useEffect(() => {
     let identity: string | null = null;
@@ -705,7 +997,7 @@ export function SingleMatches({ admin }: { admin: boolean }) {
     warn("");
     try {
       const client = createClient();
-      const { error } =
+      const { error, data: result } =
         action === "join"
           ? await client.rpc("single_match_join", {
               p_event: selected,
@@ -717,12 +1009,19 @@ export function SingleMatches({ admin }: { admin: boolean }) {
                 p_event: selected,
                 p_entry: String(data.entry),
               })
-            : await client.rpc("single_match_manage", {
-                p_action: action,
-                p_event: match?.id ?? null,
-                p_revision: match?.revision ?? 0,
-                p_data: data,
-              });
+            : action.startsWith("listing_")
+              ? await client.rpc("single_match_listing_review", {
+                  p_event: selected,
+                  p_revision: match!.revision,
+                  p_action: action,
+                  p_data: data,
+                })
+              : await client.rpc("single_match_manage", {
+                  p_action: action,
+                  p_event: match?.id ?? null,
+                  p_revision: match?.revision ?? 0,
+                  p_data: data,
+                });
       if (activeSession !== session.current) return false;
       if (error) {
         if (error.code === "42501") {
@@ -749,7 +1048,19 @@ export function SingleMatches({ admin }: { admin: boolean }) {
         return false;
       }
       const messages: Record<string, string> = {
+        listing_save:
+          "Listing saved privately. Review the text before approving.",
+        listing_approve: "Public listing approved.",
+        listing_revoke: "Public listing removed.",
         create: "Draft saved.",
+        edit: "Match details saved.",
+        close: "Registration closed. You can now prepare the room.",
+        unpublish: "Returned to Draft. This match is no longer public.",
+        live: "Match started. Enter results when play ends.",
+        publish: "Published. Registration is open.",
+        show: "Room published to confirmed players.",
+        hide: "Room access revoked. Rotate the password in PUBG Mobile.",
+        decline: "Entry declined. The slot is available again.",
         join: match?.fee
           ? "Slot reserved for review."
           : "Registration confirmed.",
@@ -762,12 +1073,21 @@ export function SingleMatches({ admin }: { admin: boolean }) {
         withdraw:
           "Entry withdrawn. Check your registration history for fee status.",
       };
+      if (
+        !["pay", "settle", "save_room", "show", "hide", "create"].includes(
+          action,
+        )
+      )
+        signalListingChange();
       feedback(messages[action] ?? "Match updated.");
       if (["cancel", "complete"].includes(action)) select("");
+      // A later draft can be beyond the first page of the schedule.
       await load(
-        ["cancel", "complete", "create"].includes(action)
-          ? undefined
-          : selected,
+        action === "create" && typeof result === "string"
+          ? result
+          : ["cancel", "complete"].includes(action)
+            ? undefined
+            : selected,
       );
       return true;
     } catch {
@@ -780,6 +1100,14 @@ export function SingleMatches({ admin }: { admin: boolean }) {
     }
   };
   function reset() {
+    if (linkedMatch.current) {
+      linkedMatch.current = undefined;
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("match")) {
+        url.searchParams.delete("match");
+        window.history.replaceState(null, "", url);
+      }
+    }
     sequence.current++;
     edit(false);
     select("");
@@ -799,12 +1127,14 @@ export function SingleMatches({ admin }: { admin: boolean }) {
           <p className="mb-1 font-mono text-xs uppercase tracking-widest text-brand">
             {admin ? "Match control" : "Player hub"}
           </p>
-          <h1 className="font-display text-3xl font-black uppercase">
+          <h1 ref={top} className="font-display text-3xl font-black uppercase">
             Single Matches
           </h1>
         </div>
         <div className={actions}>
           <Button
+            aria-label="Refresh"
+            className="max-sm:px-3"
             disabled={busy || reading}
             variant="secondary"
             onClick={() => {
@@ -813,9 +1143,14 @@ export function SingleMatches({ admin }: { admin: boolean }) {
               else setInitialized(true);
             }}
           >
-            <RefreshCw size={15} /> Refresh
+            <RefreshCw
+              size={16}
+              aria-hidden
+              className={reading ? "motion-safe:animate-spin" : ""}
+            />{" "}
+            <span className="hidden sm:inline">Refresh</span>
           </Button>
-          {admin && board && !editing && !history && (
+          {admin && board && !editing && !history && !match && (
             <Button
               disabled={busy || reading}
               onClick={() => {
@@ -823,7 +1158,7 @@ export function SingleMatches({ admin }: { admin: boolean }) {
                 edit(true);
               }}
             >
-              Create match
+              <Plus size={16} aria-hidden /> Create match
             </Button>
           )}
         </div>
@@ -847,47 +1182,98 @@ export function SingleMatches({ admin }: { admin: boolean }) {
           <MatchForm match={match} run={run} close={() => edit(false)} />
         ) : match ? (
           <div className="space-y-4">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                reset();
-                void load();
-              }}
-            >
-              ← All matches
-            </Button>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  reset();
+                  void load();
+                }}
+              >
+                ← All matches
+              </Button>
+              {admin && (
+                <a
+                  href="#single-entries"
+                  className="inline-flex min-h-11 items-center text-xs font-bold text-brand hover:underline"
+                >
+                  Registrations ({match.used}) ↓
+                </a>
+              )}
+              {!history &&
+                (admin || match.mine === "Confirmed") &&
+                !["Draft", "Upcoming"].includes(match.status) && (
+                  <a
+                    href="#single-room"
+                    className="inline-flex min-h-11 items-center text-xs font-bold text-brand hover:underline"
+                  >
+                    Room ↓
+                  </a>
+                )}
+            </div>
             <article className={panel}>
-              <div className="font-mono text-xs uppercase tracking-wide text-brand">
-                {match.status} · {match.map} / {match.mode}
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="brand">
+                  {match.mode} · {match.map}
+                </Badge>
+                <Badge>
+                  {match.revoked && match.status === "Room Ready"
+                    ? "Room revoked"
+                    : match.status}
+                </Badge>
               </div>
-              <h2 className="font-display text-2xl font-bold">{match.title}</h2>
-              <div className={grid}>
-                <p>Starts · {formatInstant(match.starts, deviceZone())}</p>
-                <p>Deadline · {formatInstant(match.deadline, deviceZone())}</p>
-                <p>
-                  {match.used} / {match.capacity}{" "}
-                  {match.mode === "Solo" ? "players" : "teams"}
-                </p>
-                <p>
-                  {match.fee
-                    ? match.fee +
-                      " Coins per " +
-                      (match.mode === "Solo" ? "player" : "team")
-                    : "Free entry"}
-                </p>
+              <h2 className="font-display text-2xl font-black uppercase sm:text-3xl">
+                {match.title}
+              </h2>
+              <div className="grid gap-4 border-y border-arena-border py-4 md:grid-cols-2">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-brand">
+                    <CalendarClock size={16} aria-hidden />{" "}
+                    {formatInstant(match.starts, deviceZone())}
+                  </div>
+                  <p className="text-xs text-arena-muted">
+                    Registration deadline ·{" "}
+                    {formatInstant(match.deadline, deviceZone())}
+                  </p>
+                  <p>
+                    Entry fee ·{" "}
+                    <strong>
+                      <EntryFee m={match} />
+                    </strong>
+                  </p>
+                </div>
+                {!history ? (
+                  <Slots m={match} />
+                ) : (
+                  <p>{match.confirmed} confirmed entries</p>
+                )}
               </div>
-              <h3 className={heading}>Match rules</h3>
-              <p className="whitespace-pre-wrap">{match.rules}</p>
-              {match.prizes && (
-                <>
-                  <h3 className={heading}>Prize information</h3>
-                  <p className="whitespace-pre-wrap">{match.prizes}</p>
-                </>
-              )}
               {!admin && !history && (
-                <Registration m={match} teams={board!.teams} run={run} />
+                <section className="space-y-3 rounded border border-brand/25 bg-brand/5 p-4">
+                  <h3 className={heading}>Your registration</h3>
+                  <Registration m={match} teams={board!.teams} run={run} />
+                </section>
               )}
+              <div className={grid}>
+                <div>
+                  <h3 className={heading}>Match rules</h3>
+                  <p className="mt-2 whitespace-pre-wrap leading-relaxed">
+                    {match.rules}
+                  </p>
+                </div>
+                {match.prizes && (
+                  <div>
+                    <h3 className={heading + " flex items-center gap-2"}>
+                      <Trophy size={16} className="text-brand" aria-hidden />{" "}
+                      Prize information
+                    </h3>
+                    <p className="mt-2 whitespace-pre-wrap leading-relaxed">
+                      {match.prizes}
+                    </p>
+                  </div>
+                )}
+              </div>
               {!admin && match.myHistory.length > 0 && (
                 <section className="space-y-2">
                   <h3 className={heading}>Your registration history</h3>
@@ -916,7 +1302,7 @@ export function SingleMatches({ admin }: { admin: boolean }) {
             {!history && admin && (
               <Management m={match} run={run} edit={() => edit(true)} />
             )}
-            {history && admin && <Decisions m={match} run={run} />}
+
             {!history &&
               (admin || match.mine === "Confirmed") &&
               !["Draft", "Upcoming"].includes(match.status) && (
@@ -927,6 +1313,9 @@ export function SingleMatches({ admin }: { admin: boolean }) {
                   run={run}
                 />
               )}
+            {admin && match.status === "Live" && (
+              <Complete m={match} run={run} />
+            )}
             {history && match.status === "Completed" && (
               <section className={panel}>
                 <h3 className={heading}>Final standings</h3>
@@ -970,10 +1359,15 @@ export function SingleMatches({ admin }: { admin: boolean }) {
                 <p className="whitespace-pre-wrap">{match.notes}</p>
               </section>
             )}
+            {admin && <Decisions m={match} run={run} />}
           </div>
         ) : (
           <>
-            <div className={actions}>
+            <div
+              className="grid w-full grid-cols-2 gap-1 rounded border border-arena-border bg-arena-surface p-1 sm:max-w-sm"
+              role="group"
+              aria-label="Match period"
+            >
               {["Active", "History"].map((s, i) => (
                 <Button
                   key={s}
@@ -988,48 +1382,32 @@ export function SingleMatches({ admin }: { admin: boolean }) {
               ))}
             </div>
             {board && !board.matches.length && (
-              <p className={panel}>
-                No {history ? "past" : "active"} matches here.
-              </p>
+              <div className={panel + " arena-grid-bg py-10 text-center"}>
+                <Crosshair className="mx-auto size-8 text-brand" aria-hidden />
+                <p className={heading}>
+                  No {history ? "past" : "active"} matches here.
+                </p>
+                <p className="text-arena-muted">
+                  {history
+                    ? "Completed and cancelled matches appear here."
+                    : admin
+                      ? "Create a draft to choose the map, schedule and slots."
+                      : "Check back for new matches or open History for past results."}
+                </p>
+              </div>
             )}
             <div className={grid}>
               {board?.matches.map((m) => (
-                <button
-                  type="button"
+                <BoardCard
                   key={m.id}
-                  onClick={() => {
+                  m={m}
+                  admin={admin}
+                  history={history}
+                  open={() => {
                     reset();
                     void load(m.id);
                   }}
-                  className={
-                    panel +
-                    " min-w-0 text-left transition-colors hover:border-brand focus-visible:outline-brand"
-                  }
-                >
-                  <span className="flex items-center justify-between gap-2 font-mono text-xs uppercase text-brand">
-                    <Gamepad2 size={20} />
-                    {m.status}
-                  </span>
-                  <span className="block font-display text-xl font-bold">
-                    {m.title}
-                  </span>
-                  <span className="block">
-                    {m.mode} · {m.map} ·{" "}
-                    {m.fee ? m.fee + " Coins" : "Free entry"}
-                  </span>
-                  <span className="block text-arena-muted">
-                    {formatInstant(m.starts, deviceZone())}
-                  </span>
-                  <span className="flex flex-wrap justify-between gap-2 border-t border-arena-border pt-3">
-                    <span>
-                      {m.used}/{m.capacity}{" "}
-                      {m.mode === "Solo" ? "players" : "teams"}
-                    </span>
-                    <strong className="text-brand">
-                      {!admin && m.mine && !history ? m.mine : "Details"} →
-                    </strong>
-                  </span>
-                </button>
+                />
               ))}
             </div>
             <div className={actions}>
