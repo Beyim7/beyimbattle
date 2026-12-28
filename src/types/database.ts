@@ -227,7 +227,7 @@ export type Database = {
           reviewed_by: string | null
           sender_account_reference: string | null
           status: string
-          transaction_reference: string
+          transaction_reference: string | null
           user_id: string
         }
         ComputedFields: never
@@ -242,7 +242,7 @@ export type Database = {
           reviewed_by?: string | null
           sender_account_reference?: string | null
           status?: string
-          transaction_reference: string
+          transaction_reference?: string | null
           user_id: string
         }
         Update: {
@@ -256,7 +256,7 @@ export type Database = {
           reviewed_by?: string | null
           sender_account_reference?: string | null
           status?: string
-          transaction_reference?: string
+          transaction_reference?: string | null
           user_id?: string
         }
         Relationships: []
@@ -1330,8 +1330,12 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
-      admin_review_deposit: {
-        Args: { p_approve: boolean; p_id: string; p_note?: string }
+      admin_approve_deposit_receipt: {
+        Args: { p_id: string; p_reference: string; p_note?: string }
+        Returns: undefined
+      }
+      admin_reject_deposit: {
+        Args: { p_id: string; p_note?: string }
         Returns: undefined
       }
       admin_review_withdrawal: {
@@ -1593,7 +1597,7 @@ export type Database = {
           p_method: string
           p_receipt_path: string
           p_sender_reference: string
-          p_transaction_reference: string
+          p_transaction_reference?: string
         }
         Returns: string
       }

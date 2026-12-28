@@ -28,7 +28,7 @@ test("receipt and image validation distinguish PDF, empty, invalid and oversized
 });
 
 test("both wallet forms enforce whole PKR at both boundaries", () => {
-  const common = { payment_method: "easypaisa", recipient_details: "test account", sender_reference: "test", transaction_reference: "test" };
+  const common = { payment_method: "easypaisa", recipient_details: "test account", sender_reference: "test" };
   for (const schema of [depositRequestSchema, withdrawalRequestSchema]) {
     for (const amount of ["100", 100000]) assert.ok(schema.safeParse({ ...common, amount }).success);
     for (const amount of [99, 100001, 500.5, "", null]) assert.equal(schema.safeParse({ ...common, amount }).success, false);

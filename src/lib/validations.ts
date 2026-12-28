@@ -56,7 +56,6 @@ export const depositRequestSchema = z.object({
   amount: walletAmount,
   payment_method: z.enum(["easypaisa", "jazzcash"]),
   sender_reference: z.string().trim().min(3, "Enter sender account name or number").max(120),
-  transaction_reference: z.string().trim().min(4, "Transaction ID must be at least 4 characters").max(120),
 });
 
 export const withdrawalRequestSchema = z.object({

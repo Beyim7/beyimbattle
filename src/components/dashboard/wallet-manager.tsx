@@ -54,7 +54,6 @@ export function WalletManager({
   const [depAmount, setDepAmount] = useState("");
   const [depMethod, setDepMethod] = useState<"easypaisa" | "jazzcash">("easypaisa");
   const [senderRef, setSenderRef] = useState("");
-  const [txRef, setTxRef] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
 
   // Withdrawal state
@@ -84,7 +83,6 @@ export function WalletManager({
       amount: depAmount,
       payment_method: depMethod,
       sender_reference: senderRef,
-      transaction_reference: txRef,
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Invalid deposit form.");
@@ -122,7 +120,6 @@ export function WalletManager({
         p_amount: parsed.data.amount,
         p_method: parsed.data.payment_method,
         p_sender_reference: parsed.data.sender_reference,
-        p_transaction_reference: parsed.data.transaction_reference,
         p_receipt_path: receipt.current.path,
       });
 
@@ -135,7 +132,6 @@ export function WalletManager({
       setReceiptStatus("complete");
       setDepAmount("");
       setSenderRef("");
-      setTxRef("");
       receipt.current=null;
       setReceiptFile(null);
       if (fileInput.current) fileInput.current.value = "";
@@ -332,17 +328,6 @@ export function WalletManager({
                 />
               </div>
 
-              <div>
-                <Label htmlFor="dep-tx">Transaction ID / Reference</Label>
-                <Input
-                  id="dep-tx"
-                  required
-                  value={txRef}
-                  onChange={(e) => setTxRef(e.target.value)}
-                  placeholder="TID-987654321"
-                />
-              </div>
-
               {receiptStatus !== "idle" && (
                 <p role={receiptStatus === "failed" ? "alert" : "status"} className="text-xs text-arena-muted">
                   {receiptStatus === "uploading" ? "Uploading receipt…" : receiptStatus === "submitting" ? "Receipt uploaded. Submitting deposit request…" : receiptStatus === "failed" ? "Receipt upload or request failed. Your selected file is retained; retry when ready." : "Receipt uploaded and deposit request submitted."}
@@ -460,7 +445,7 @@ export function WalletManager({
                       {formatPkr(d.amount)} · {d.payment_method.toUpperCase()}
                     </p>
                     <p className="font-mono text-arena-muted">
-                      Ref: {d.transaction_reference} · <LocalTime value={d.created_at} />
+                      {d.transaction_reference && <span className="break-all">Ref: {d.transaction_reference} &middot; </span>}<LocalTime value={d.created_at} />
                     </p>
                     {d.admin_note && (
                       <p className="text-arena-muted">Note: {d.admin_note}</p>
@@ -509,26 +494,26 @@ export function WalletManager({
       </div>
 
       {/* Compact transaction cards for narrow screens */}
-      <section className="wallet-ledger-mobile md:hidden" aria-label="Transaction history">
+      <section className="wallet-ledger-mobile grid-cols-1 md:hidden" aria-label="Transaction history">
         <h3 className="font-display text-lg font-semibold tracking-tight">Transaction history</h3>
         {transactions.length === 0 ? (
           <p className="rounded border border-arena-border bg-arena-surface p-4 text-sm text-arena-muted">No ledger entries recorded yet.</p>
         ) : (
           transactions.map((tx) => (
             <article key={`mobile-${tx.id}`} className="rounded border border-arena-border bg-arena-surface p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 basis-36">
                   <p className="font-medium text-arena-text">{tx.transaction_type.replace("_", " ")}</p>
-                  <p className="mt-1 break-words text-sm text-arena-muted">{tx.description}</p>
                   <p className="mt-2 text-xs text-arena-muted"><LocalTime value={tx.created_at} /></p>
                 </div>
-                <div className="shrink-0 text-right">
+                <div className="max-w-full text-right">
                   <p className="font-mono font-semibold text-brand">{formatPkr(tx.amount)}</p>
                   <Badge tone={statusToTone(tx.status)}>{tx.status}</Badge>
                 </div>
               </div>
+              <p className="mt-2 text-sm leading-5 text-arena-muted [overflow-wrap:anywhere]">{tx.description}</p>
               <p className="mt-3 border-t border-arena-border pt-2 text-xs text-arena-muted">
-                Balance after · <span className="font-mono text-arena-text">{formatPkr(tx.balance_after)}</span>
+                Balance after · <span className="inline-block max-w-full font-mono text-arena-text">{formatPkr(tx.balance_after)}</span>
               </p>
             </article>
           ))
@@ -536,14 +521,23 @@ export function WalletManager({
       </section>
 
       {/* Immutable Ledger */}
-      <section className="wallet-ledger-desktop hidden md:block arena-panel overflow-x-auto rounded p-5">
+      <section className="wallet-ledger-desktop hidden min-w-0 md:block arena-panel rounded p-5">
         <h3 className="mb-3 font-display text-xl font-bold uppercase">
           Transaction Ledger
         </h3>
         {transactions.length === 0 ? (
           <p className="text-xs text-arena-muted">No ledger entries recorded yet.</p>
         ) : (
-          <table className="w-full text-left text-xs">
+          <div role="region" aria-label="Scrollable transaction ledger" tabIndex={0} className="overflow-x-auto focus-visible:outline-brand">
+          <table className="w-full min-w-[54rem] whitespace-nowrap text-left text-xs tabular-nums [overflow-wrap:normal]">
+            <colgroup>
+              <col className="w-[11rem]" />
+              <col className="w-[8rem]" />
+              <col />
+              <col className="w-[6rem]" />
+              <col className="w-[7rem]" />
+              <col className="w-[6rem]" />
+            </colgroup>
             <thead className="border-b border-arena-border uppercase tracking-wider text-arena-muted">
               <tr>
                 <th scope="col" className="px-3 py-2.5">Date</th>
@@ -563,7 +557,7 @@ export function WalletManager({
                   <td className="px-3 py-2.5 font-bold uppercase">
                     {tx.transaction_type.replace("_", " ")}
                   </td>
-                  <td className="px-3 py-2.5 text-arena-muted">
+                  <td className="min-w-[13rem] whitespace-normal px-3 py-2.5 leading-5 text-arena-muted [overflow-wrap:anywhere]">
                     {tx.description}
                   </td>
                   <td className="px-3 py-2.5 text-right font-mono font-bold text-brand">
@@ -579,6 +573,7 @@ export function WalletManager({
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
     </div>

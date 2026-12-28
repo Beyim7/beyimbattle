@@ -1,3 +1,4 @@
+import { requireAdminContext } from "@/lib/auth";
 import { allRows } from "@/lib/pages";
 import { failed } from "@/lib/query-status";
 import { createClient } from "@/lib/supabase/server";
@@ -10,6 +11,7 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AdminFinancePage() {
+  const viewer = await requireAdminContext();
   const supabase = await createClient();
 
   const [{ data: deposits, error: depositsError }, { data: withdrawals, error: withdrawalsError }, { data: transactions, error: transactionsError }, { data: users, error: usersError }] =
@@ -40,9 +42,10 @@ export default async function AdminFinancePage() {
 
   const userMap = new Map((users ?? []).map((u) => [u.id, u]));
 
-  const depositsWithUrls = (deposits ?? []).map(({receipt_path, ...d}) => ({
+  const depositsWithUrls = (deposits ?? []).map(({receipt_path, user_id, ...d}) => ({
     ...d,
-    username: userMap.get(d.user_id)?.username ?? d.user_id.slice(0, 8),
+    isOwn: user_id === viewer.user.id,
+    username: userMap.get(user_id)?.username ?? user_id.slice(0, 8),
     receiptSignedUrl: receipt_path ? "/api/admin/receipt?id=" + encodeURIComponent(d.id) : null,
   }));
 

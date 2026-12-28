@@ -14,6 +14,7 @@ import { Input, Label, Select } from "@/components/ui/input";
 import type { Tables } from "@/types/database";
 
 type DepositRow = Pick<Tables<"deposit_requests">, "id" | "amount" | "payment_method" | "status" | "transaction_reference" | "created_at" | "sender_account_reference"> & {
+  isOwn: boolean;
   username: string;
   receiptSignedUrl: string | null;
 };
@@ -41,6 +42,7 @@ export function FinanceAdminClient({
   const router = useRouter();
 
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [receiptRefs, setReceiptRefs] = useState<Record<string, string>>({});
   const [payoutRefs, setPayoutRefs] = useState<Record<string, string>>({});
 
   // Manual adjustment state
@@ -58,13 +60,19 @@ export function FinanceAdminClient({
     setMessage("");
     setLoading(true);
     try {
-      const { error: rpcErr } = await supabase.rpc("admin_review_deposit", {
-        p_id: id,
-        p_approve: approve,
-        p_note: notes[id] || undefined,
-      });
+      const { error: rpcErr } = approve
+        ? await supabase.rpc("admin_approve_deposit_receipt", {
+            p_id: id, p_reference: receiptRefs[id]?.trim() ?? "", p_note: notes[id] || undefined,
+          })
+        : await supabase.rpc("admin_reject_deposit", {
+            p_id: id, p_note: notes[id] || undefined,
+          });
       if (rpcErr) {
-        setError(requestError(rpcErr));
+        setError(approve && rpcErr.code === "23505"
+          ? "This payment reference is already in use. Check the receipt before continuing."
+          : approve && rpcErr.code === "40001"
+          ? "Check the payment ID against the receipt and refresh to confirm the request is still pending."
+          : requestError(rpcErr));
         return;
       }
       setMessage(approve ? "Deposit approved and credited." : "Deposit rejected.");
@@ -168,8 +176,8 @@ export function FinanceAdminClient({
                       {d.payment_method.toUpperCase()}
                     </p>
                     <p className="font-mono text-arena-muted">
-                      Sender: {d.sender_account_reference ?? "—"} · Tx Ref:{" "}
-                      <strong className="text-arena-text">{d.transaction_reference}</strong>
+                      Sender: {d.sender_account_reference ?? "—"}
+                      {d.status !== "pending" && d.transaction_reference && <strong className="break-all text-arena-text"> &middot; Tx Ref: {d.transaction_reference}</strong>}
                     </p>
                     <p className="font-mono text-arena-muted">
                       Submitted: <LocalTime value={d.created_at} />
@@ -193,6 +201,19 @@ export function FinanceAdminClient({
 
                 {d.status === "pending" && (
                   <div className="flex flex-wrap items-center gap-2 border-t border-arena-border pt-3">
+                    {d.isOwn ? (
+                      <p className="w-full text-sm text-arena-text">
+                        You cannot approve your own deposit request. Another authorized administrator must review it.
+                      </p>
+                    ) : (
+                    <div className="w-full">
+                      <Label htmlFor={"receipt-ref-" + d.id}>Verified payment ID</Label>
+                      <Input id={"receipt-ref-" + d.id} maxLength={120} autoComplete="off" disabled={loading}
+                        value={receiptRefs[d.id] ?? ""}
+                        onChange={e => setReceiptRefs(prev => ({ ...prev, [d.id]: e.target.value }))} />
+                      <p className="mt-1 text-arena-muted">Match the receipt and amount to the incoming {d.payment_method === "jazzcash" ? "JazzCash" : "Easypaisa"} payment. Enter the provider’s ID to approve, or reject without an ID.</p>
+                    </div>
+                    )}
                     <Input
                       placeholder="Optional admin note..."
                       value={notes[d.id] ?? ""}
@@ -204,7 +225,7 @@ export function FinanceAdminClient({
                     <Button
                       size="sm"
                       variant="primary"
-                      disabled={loading || !d.receiptSignedUrl} loading={loading}
+                      disabled={d.isOwn || loading || !d.receiptSignedUrl || (receiptRefs[d.id]?.trim().length ?? 0) < 4} loading={loading}
                       onClick={() => reviewDeposit(d.id, true)}
                     >
                       Approve &amp; Credit

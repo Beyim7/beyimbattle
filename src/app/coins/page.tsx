@@ -10,7 +10,7 @@ const depositSteps = [
   "Open your wallet and select a deposit method.",
   "Enter the amount you want to deposit.",
   "Make payment using an available Easypaisa or JazzCash method.",
-  "Enter the sender details and transaction ID, then upload the matching receipt.",
+  "Enter your sender details and upload the matching payment receipt.",
   "Wait while an admin reviews and verifies the receipt.",
   "After approval, the corresponding coins are added to your wallet.",
 ];
