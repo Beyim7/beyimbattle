@@ -13,16 +13,18 @@ export const dynamic = "force-dynamic";
 export default async function AdminReportsPage() {
   const supabase = await createClient();
 
-  const [{ data: tournaments, error: tournamentError }, totals] = await Promise.all([
+  const [{ data: tournaments, error: tournamentError }, totals, singles] = await Promise.all([
     supabase.from("tournaments")
       .select("id, title, tournament_type, entry_fee, prize_pool, registered_slots, total_slots, status")
       .order("tournament_starts_at", { ascending: false }),
     ledgerTotals(supabase, true),
+    supabase.rpc("single_match_report"),
   ]);
   if (failed("report tournaments", tournamentError)) throw new Error("Report unavailable");
 
   const { depositsTotal, withdrawalsTotal, entriesTotal, refundsTotal, prizesTotal } = totals;
   const netRevenue = entriesTotal - refundsTotal - prizesTotal;
+  const single = singles.data as Record<string, string> | null;
 
   return (
     <div className="space-y-8">
@@ -34,6 +36,26 @@ export default async function AdminReportsPage() {
           Aggregated PKR cashflow summary across verified ledger entries and tournament slot utilization.
         </p>
       </div>
+
+      <section className="arena-panel space-y-3 rounded p-5">
+        <h2 className="font-display text-xl font-bold uppercase">Single Match finances</h2>
+        <p className="text-sm text-arena-muted">Verified fees are external payments. Settlement figures are subsets of gross fees. Only prize credits affect wallets.</p>
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Object.entries({
+            verified: "Gross verified fees", pending: "Awaiting settlement",
+            refunded: "Refunded externally", retained: "Retained", resolved: "Other resolution",
+            paid: "Confirmed wallet prizes",
+          }).map(([key, label]) => (
+            <div key={key}>
+              <dt className="text-xs uppercase text-arena-muted">{label}</dt>
+              <dd className="text-xl font-bold text-brand">
+                {!singles.error && single && /^\d+$/.test(single[key] ?? "")
+                  ? BigInt(single[key]).toLocaleString("en-PK") + " Coins" : "Unavailable"}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="arena-panel rounded p-5">
@@ -53,7 +75,7 @@ export default async function AdminReportsPage() {
           <p className="mt-1 font-display text-3xl font-black text-brand">{formatPkr(refundsTotal)}</p>
         </div>
         <div className="arena-panel rounded p-5">
-          <p className="text-[11px] font-bold uppercase text-arena-muted">Prizes Distributed</p>
+          <p className="text-[11px] font-bold uppercase text-arena-muted">Prizes excluding Single Matches</p>
           <p className="mt-1 font-display text-3xl font-black text-arena-text">{formatPkr(prizesTotal)}</p>
         </div>
         <div className="arena-panel rounded p-5">

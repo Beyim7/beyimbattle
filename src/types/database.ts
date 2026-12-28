@@ -1247,6 +1247,21 @@ export type Database = {
       public_team_count: { Row: { team_count: number }; Relationships: [] }
     }
     Functions: {
+      single_match_list: {
+        Args: { p_admin: boolean; p_history: boolean; p_offset: number; p_detail?: string }
+        Returns: Json
+      }
+      single_match_join: {
+        Args: { p_event: string; p_team?: string; p_revision: number }
+        Returns: undefined
+      }
+      single_match_room: { Args: { p_event: string; p_revision: number; p_check?: boolean }; Returns: Json }
+      single_match_withdraw: { Args: { p_event: string; p_entry: string }; Returns: undefined }
+      single_match_report: { Args: Record<never, never>; Returns: Json }
+      single_match_manage: {
+        Args: { p_event: string | null; p_action: string; p_revision: number; p_data: Json }
+        Returns: string
+      }
       admin_player_notice: {
         Args: { p_username: string; p_request?: string; p_binding?: string; p_title?: string; p_message?: string; p_page?: string }
         Returns: Json

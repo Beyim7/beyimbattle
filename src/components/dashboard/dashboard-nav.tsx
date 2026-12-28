@@ -5,6 +5,7 @@ import Link from "@/components/ui/app-link";
 import { usePathname } from "next/navigation";
 import {
   Bell,
+  Gamepad2,
   LayoutDashboard,
   Settings,
   Shield,
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 const LINKS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/tournaments", label: "My Tournaments & Rooms", icon: Swords },
+  { href: "/dashboard/single-matches", label: "Single Matches", icon: Gamepad2 },
   { href: "/dashboard/teams", label: "Teams & Invites", icon: Users },
   { href: "/dashboard/wallet", label: "PKR Wallet", icon: Wallet },
   { href: "/dashboard/notifications", label: "Notifications", icon: Bell },

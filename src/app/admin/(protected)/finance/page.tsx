@@ -28,7 +28,7 @@ export default async function AdminFinancePage() {
         .order("id").range(from,to)),
       allRows((from,to) => supabase
         .from("wallet_transactions")
-        .select("id,transaction_type,amount,status,balance_after,description,created_at,user_id", {count:"exact"})
+        .select("id,transaction_type,amount,status,balance_after,description,created_at,user_id,reference", {count:"exact"})
         .order("created_at", { ascending: false })
         .order("id").range(from,to)),
       supabase
@@ -66,8 +66,12 @@ export default async function AdminFinancePage() {
           ...w,
           username: userMap.get(w.user_id)?.username ?? w.user_id.slice(0, 8),
         }))}
-        transactions={(transactions ?? []).map((t) => ({
+        transactions={(transactions ?? []).map(({ reference, ...t }) => ({
           ...t,
+          prizeSource: t.transaction_type !== "prize" ? undefined
+            : reference.startsWith("single:") ? "Single Match"
+            : reference.startsWith("prize:") ? "Tournament"
+            : reference.startsWith("tournament-payout:manual-coins:") ? "Manual Coins" : undefined,
           username: userMap.get(t.user_id)?.username ?? t.user_id.slice(0, 8),
         }))}
         users={users ?? []}

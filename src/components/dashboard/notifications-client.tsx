@@ -151,6 +151,10 @@ export function NotificationsClient({
                     Open {n.notification_type.slice(7)}
                   </Link>
                 )}
+                {n.notification_type.startsWith("single.") && (
+                  <Link className="inline-block py-1 text-xs font-bold uppercase text-brand hover:underline"
+                    href="/dashboard/single-matches">Open Single Matches &rarr;</Link>
+                )}
                 <RoomNotificationLink matchId={n.room_match_id} />
                 <p className="font-mono text-[11px] text-arena-muted/80">
                   <LocalTime value={n.created_at} />

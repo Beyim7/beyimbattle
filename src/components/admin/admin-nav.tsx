@@ -28,6 +28,7 @@ const ADMIN_LINKS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/inbox", label: "Notifications", icon: Inbox },
   { href: "/admin/tournaments", label: "Tournaments", icon: Trophy },
+  { href: "/admin/single-matches", label: "Single Matches", icon: Gamepad2 },
   { href: "/admin/registrations", label: "Registrations", icon: ClipboardList },
   { href: "/admin/matches", label: "Matches & Results", icon: Gamepad2 },
   { href: "/admin/leaderboard", label: "Leaderboard", icon: Medal },

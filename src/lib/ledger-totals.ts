@@ -3,7 +3,7 @@ import type { Database } from "@/types/database";
 import { failed } from "./query-status";
 
 type Page = {
-  data: { transaction_type: string; amount: number }[] | null;
+  data: { transaction_type: string; amount: number; reference?: string }[] | null;
   error: { code?: string } | null;
   count: number | null;
 };
@@ -22,7 +22,10 @@ export async function sumLedgerPages(read: (from: number, to: number) => Promise
       switch (row.transaction_type) {
         case "tournament_entry": totals.entriesTotal += row.amount; break;
         case "refund": totals.refundsTotal += row.amount; break;
-        case "prize": totals.prizesTotal += row.amount; break;
+        case "prize":
+          // Preserve every legacy category. Single Match expenses have their own report.
+          if (!row.reference?.startsWith("single:")) totals.prizesTotal += row.amount;
+          break;
         case "deposit": totals.depositsTotal += row.amount; break;
         case "withdrawal": totals.withdrawalsTotal += row.amount; break;
       }
@@ -36,7 +39,7 @@ export function ledgerTotals(db: SupabaseClient<Database>, includeTransfers: boo
   const types = ["tournament_entry", "refund", "prize"];
   if (includeTransfers) types.push("deposit", "withdrawal");
   return sumLedgerPages((from, to) => db.from("wallet_transactions")
-    .select("transaction_type, amount", { count: "exact" })
+    .select("transaction_type, amount, reference", { count: "exact" })
     .eq("status", "completed").in("transaction_type", types)
     .order("created_at").order("id").range(from, to));
 }

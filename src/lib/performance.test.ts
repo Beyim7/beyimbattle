@@ -12,6 +12,7 @@ test("ledger aggregation respects response caps, signed values and transaction c
     { transaction_type: "refund", amount: 60 },
     { transaction_type: "deposit", amount: 90 },
     { transaction_type: "prize", amount: 80 },
+    { transaction_type: "prize", amount: 500, reference: "single:event:entry" },
     { transaction_type: "deposit", amount: -10 },
     { transaction_type: "adjustment", amount: 999 },
   ];

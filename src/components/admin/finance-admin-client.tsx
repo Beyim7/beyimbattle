@@ -25,6 +25,7 @@ type WithdrawalRow = Pick<Tables<"withdrawal_requests">, "id" | "amount" | "paym
 
 type TxRow = Pick<Tables<"wallet_transactions">, "id" | "transaction_type" | "amount" | "status" | "balance_after" | "description" | "created_at"> & {
   username: string;
+  prizeSource?: string;
 };
 
 export function FinanceAdminClient({
@@ -430,6 +431,7 @@ export function FinanceAdminClient({
                 <td className="px-3 py-2 font-mono">@{t.username}</td>
                 <td className="px-3 py-2 font-bold uppercase">
                   {t.transaction_type}
+                  {t.prizeSource && <small className="block text-brand">{t.prizeSource}</small>}
                 </td>
                 <td className="px-3 py-2 text-arena-muted">{t.description}</td>
                 <td className="px-3 py-2 text-right font-mono font-bold text-brand">
@@ -453,6 +455,7 @@ export function FinanceAdminClient({
                 <div className="min-w-0">
                   <p className="font-medium text-arena-text"><InboxTarget kind="transaction" id={t.id} />@{t.username}</p>
                   <p className="mt-0.5 text-xs text-arena-muted">{t.transaction_type.replaceAll("_", " ")}</p>
+                  {t.prizeSource && <p className="text-xs text-brand">{t.prizeSource}</p>}
                   <p className="mt-2 break-words text-sm text-arena-muted">{t.description}</p>
                   <p className="mt-2 text-xs text-arena-muted"><LocalTime value={t.created_at} /></p>
                 </div>

@@ -59,7 +59,7 @@ export default async function AdminOverviewPage() {
     { label: "Approved Deposits", value: formatPkr(stats.total_deposits_pkr ?? 0) },
     { label: "Pending Deposits", value: String(stats.pending_deposits ?? 0), warn: (stats.pending_deposits ?? 0) > 0 },
     { label: "Pending Withdrawals", value: String(stats.pending_withdrawals ?? 0), warn: (stats.pending_withdrawals ?? 0) > 0 },
-    { label: "Platform Revenue", value: formatPkr(entriesTotal - refundsTotal - prizesTotal), highlight: true },
+    { label: "Net Tournament Revenue", value: formatPkr(entriesTotal - refundsTotal - prizesTotal), highlight: true },
     { label: "Registered Players", value: players.count ?? "Unavailable", href: "/admin/users" },
     { label: "Competing Squads", value: squads.data?.team_count ?? "Unavailable", href: "/admin/users" },
     { label: "Completed Matches", value: completed.count ?? "Unavailable", href: "/admin/matches" },
