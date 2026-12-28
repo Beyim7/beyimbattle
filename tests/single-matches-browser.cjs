@@ -16,9 +16,21 @@ test("Chrome · Single Match Admin and Player through disposable PostgreSQL", as
       loader: "tsx",
       contents: `
  import {createRoot} from "react-dom/client";
+ import {createClient as sdk} from "@supabase/supabase-js";
  import {SingleMatches} from "./src/components/single-matches/board";
  const root=createRoot(document.querySelector("main"));
- window.mount=admin=>root.render(<SingleMatches key={String(admin)} admin={admin}/>);
+ let generation=0;
+ window.mount=admin=>root.render(<SingleMatches key={++generation} admin={admin}/>);
+ window.restore=()=>{
+   const stored=JSON.stringify({...window.fixtureSession("fixture"),expires_at:Math.floor(Date.now()/1000)+3600,refresh_token:"local"});
+   window.events=[];
+   const client=sdk("https://fixture.invalid","local",{auth:{
+     storageKey:"fixture",autoRefreshToken:false,detectSessionInUrl:false,
+     storage:{getItem:async k=>k==="fixture"?stored:null,setItem(){},removeItem(){}}
+   }});
+   client.auth.onAuthStateChange(event=>window.events.push(event));
+   return client.auth;
+ };
  `,
     },
     write: false,
@@ -36,9 +48,19 @@ test("Chrome · Single Match Admin and Player through disposable PostgreSQL", as
           b.onLoad({ filter: /.*/, namespace: "rpc" }, () => ({
             contents: `
  const listeners=new Set();
- window.account=(event,id)=>listeners.forEach(fn=>fn(event,id?{user:{id}}:null));
- export const createClient=()=>({rpc:window.localRPC,auth:{onAuthStateChange:fn=>{
-  listeners.add(fn); fn("INITIAL_SESSION",{user:{id:"fixture"}});
+ window.fixtureSession=(id,sid="one",aal="aal2")=>id?{user:{id},access_token:"local."+btoa(JSON.stringify({session_id:sid,aal}))+".local"}:null;
+ window.account=(event,...args)=>listeners.forEach(fn=>fn(event,window.fixtureSession(...args)));
+ window.calls=0;
+ export const createClient=()=>({rpc:async(...args)=>{
+   window.calls++;
+   const response=await window.localRPC(...args);
+   if(window.hold) await new Promise(resolve=>window.release=resolve);
+   return response;
+ },auth:{onAuthStateChange:fn=>{
+  if(window.useSdk) return window.restore().onAuthStateChange(fn);
+  listeners.add(fn);
+  window.subscriptions=(window.subscriptions||0)+1;
+  if(!window.defer) fn("INITIAL_SESSION",window.fixtureSession("fixture"));
   return {data:{subscription:{unsubscribe(){listeners.delete(fn)}}}}
  }}})
  `,
@@ -124,6 +146,90 @@ test("Chrome · Single Match Admin and Player through disposable PostgreSQL", as
       );
     }
   };
+  await p.evaluate(() => (window.useSdk = true));
+  await mount(true);
+  await p.waitForFunction(() => window.events?.includes("INITIAL_SESSION"));
+  const events = await p.evaluate(() => window.events);
+  console.log("Supabase restored session events", events);
+  assert.ok(
+    events.indexOf("SIGNED_IN") >= 0 &&
+      events.indexOf("SIGNED_IN") < events.indexOf("INITIAL_SESSION"),
+  );
+  await p
+    .getByText(/No active matches|Session changed/)
+    .first()
+    .waitFor();
+  assert.equal(await p.getByText(/Session changed/).count(), 0);
+  await click("History");
+  await p.getByText(/No past matches/).waitFor();
+  // Reload the document with the same restored SDK session.
+  await p.reload();
+  await p.setContent(
+    '<main class="mx-auto min-w-0 max-w-[944px] px-3"></main>',
+  );
+  await p.addStyleTag({ content: css.css });
+  await p.addScriptTag({ content: bundle.outputFiles[0].text });
+  await p.evaluate(() => (window.useSdk = true));
+  await mount(true);
+  await p.getByText(/No active matches/).waitFor();
+  assert.equal(await p.evaluate(() => window.calls), 1);
+  await p.evaluate(() => (window.useSdk = false));
+  const staged = async () => {
+    const n = await p.evaluate(() => {
+      window.defer = true;
+      window.hold = true;
+      window.calls = 0;
+      window.release = null;
+      return window.subscriptions || 0;
+    });
+    await mount(true);
+    await p.waitForFunction((n) => window.subscriptions > n, n);
+  };
+  await staged();
+  await p.evaluate(() => {
+    window.account("TOKEN_REFRESHED", "fixture");
+    window.account("SIGNED_IN", "fixture");
+  });
+  assert.equal(await p.evaluate(() => window.calls), 0);
+  await p.evaluate(() => window.account("INITIAL_SESSION", "fixture"));
+  await p.waitForFunction(() => !!window.release);
+  await p.evaluate(() => {
+    window.account("TOKEN_REFRESHED", "fixture");
+    window.account("SIGNED_IN", "fixture");
+    window.release();
+  });
+  await p.getByText(/No active matches/).waitFor();
+  assert.equal(await p.evaluate(() => window.calls), 1);
+  for (const args of [
+    ["SIGNED_IN", "other"],
+    ["SIGNED_IN", "fixture", "replacement"],
+    ["TOKEN_REFRESHED", "fixture", "one", "aal1"],
+    ["SIGNED_OUT"],
+  ]) {
+    await staged();
+    await p.evaluate(() => window.account("INITIAL_SESSION", "fixture"));
+    await p.waitForFunction(() => !!window.release);
+    await p.evaluate((args) => {
+      window.account(...args);
+      window.release();
+    }, args);
+    await p.getByRole("alert").waitFor();
+    assert.equal(await p.getByText(/No active matches/).count(), 0);
+    assert.equal(await p.getByText("Create match").count(), 0);
+  }
+  await staged();
+  await p.evaluate(() => {
+    window.account("SIGNED_OUT");
+    window.account("INITIAL_SESSION", "fixture");
+    window.hold = false;
+    window.defer = false;
+  });
+  await p.getByText(/Sign in again/).waitFor();
+  assert.equal(await p.evaluate(() => window.calls), 0);
+  await mount(false);
+  await p.getByText(/No active matches/).waitFor();
+  await click("History");
+  await p.getByText(/No past matches/).waitFor();
   await mount(true);
   await p.getByText(/No active matches/).waitFor();
   await click("Create match");

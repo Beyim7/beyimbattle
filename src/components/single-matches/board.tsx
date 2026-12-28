@@ -552,6 +552,31 @@ function Management({
   );
 }
 
+// A client-side invalidation key only. The RPC verifies the signed session,
+// account, role and MFA. Never use the decoded claims to grant access.
+function sessionKey(
+  current: { user: { id: string }; access_token: string } | null,
+) {
+  if (!current) return null;
+  try {
+    const payload = current.access_token
+      .split(".")[1]
+      .replace(/-/g, "+")
+      .replace(/_/g, "/");
+    const { session_id: id, aal } = JSON.parse(atob(payload));
+    if (
+      current.user.id &&
+      typeof id === "string" &&
+      id &&
+      typeof aal === "string"
+    )
+      return JSON.stringify([current.user.id, id, aal]);
+  } catch {
+    // An unreadable session must not keep the previous board visible.
+  }
+  return null;
+}
+
 export function SingleMatches({ admin }: { admin: boolean }) {
   const [board, setBoard] = useState<Board>();
   const [selected, select] = useState("");
@@ -561,7 +586,8 @@ export function SingleMatches({ admin }: { admin: boolean }) {
   const [message, feedback] = useState("");
   const [error, warn] = useState("");
   const [busy, setBusy] = useState(false);
-  const [reading, setReading] = useState(false);
+  const [initialized, setInitialized] = useState(false);
+  const [reading, setReading] = useState(true);
   const session = useRef(0);
   const lock = useRef(false);
   const sequence = useRef(0);
@@ -611,26 +637,43 @@ export function SingleMatches({ admin }: { admin: boolean }) {
     [admin, history, offset],
   );
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (initialized) void load();
+  }, [initialized, load]);
   useEffect(() => {
-    let viewer: string | undefined;
+    let identity: string | null = null;
+    let waiting = true;
+    let disposed = false;
     const invalidateRequests = () => {
       session.current++;
       sequence.current++;
     };
     const { data } = createClient().auth.onAuthStateChange((event, current) => {
-      const prior = viewer;
-      viewer = current?.user.id;
+      if (disposed) return;
+      const next = sessionKey(current);
+      // Supabase may restore or refresh a token before INITIAL_SESSION.
+      // Subscribe first and let React start the read outside the auth callback.
+      if (waiting && (event === "SIGNED_IN" || event === "TOKEN_REFRESHED"))
+        return;
+      if (event === "INITIAL_SESSION") {
+        if (!waiting) return;
+        waiting = false;
+        if (next) {
+          identity = next;
+          setInitialized(true);
+          return;
+        }
+      }
+      waiting = false;
       if (
-        event === "INITIAL_SESSION" ||
-        (viewer &&
-          viewer === prior &&
-          (event === "SIGNED_IN" || event === "TOKEN_REFRESHED"))
+        next &&
+        next === identity &&
+        (event === "SIGNED_IN" || event === "TOKEN_REFRESHED")
       )
         return;
+      identity = next;
       // Drop privileged details and invalidate in-flight responses on account changes.
       invalidateRequests();
+      setInitialized(false);
       setBoard(undefined);
       select("");
       edit(false);
@@ -643,6 +686,7 @@ export function SingleMatches({ admin }: { admin: boolean }) {
       );
     });
     return () => {
+      disposed = true;
       invalidateRequests();
       data.subscription.unsubscribe();
     };
@@ -765,12 +809,13 @@ export function SingleMatches({ admin }: { admin: boolean }) {
             variant="secondary"
             onClick={() => {
               reset();
-              void load();
+              if (initialized) void load();
+              else setInitialized(true);
             }}
           >
             <RefreshCw size={15} /> Refresh
           </Button>
-          {admin && !editing && !history && (
+          {admin && board && !editing && !history && (
             <Button
               disabled={busy || reading}
               onClick={() => {
@@ -794,7 +839,10 @@ export function SingleMatches({ admin }: { admin: boolean }) {
           {error || message || (busy ? "Saving…" : "Loading matches…")}
         </p>
       )}
-      <fieldset disabled={busy || reading} className="min-w-0 space-y-4">
+      <fieldset
+        disabled={busy || reading || !initialized}
+        className="min-w-0 space-y-4"
+      >
         {editing ? (
           <MatchForm match={match} run={run} close={() => edit(false)} />
         ) : match ? (
