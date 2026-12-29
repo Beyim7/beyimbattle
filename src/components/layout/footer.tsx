@@ -35,6 +35,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/leaderboard?board=single" className="hover:text-brand">
+                  Single Match Leaderboard
+                </Link>
+              </li>
+              <li>
                 <Link href="/halal" className="hover:text-brand">
                   Halal Tournament Rules
                 </Link>

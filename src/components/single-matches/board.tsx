@@ -26,6 +26,7 @@ import {
   type Run,
 } from "./model";
 import { Complete, MatchForm } from "./forms";
+import { ResultPublication } from "./result-publication";
 
 function useReached(instant: string) {
   const [now, setNow] = useState(Date.now);
@@ -858,16 +859,18 @@ function BoardCard({
 export function SingleMatches({
   admin,
   initialMatch,
+  initialHistory = false,
 }: {
   admin: boolean;
   initialMatch?: string;
+  initialHistory?: boolean;
 }) {
   const linkedMatch = useRef(initialMatch);
   const top = useRef<HTMLHeadingElement>(null);
   const [board, setBoard] = useState<Board>();
   const [selected, select] = useState("");
   const [editing, edit] = useState(false);
-  const [history, setHistory] = useState(false);
+  const [history, setHistory] = useState(admin && initialHistory);
   const [offset, page] = useState(0);
   const [message, feedback] = useState("");
   const [error, warn] = useState("");
@@ -1064,7 +1067,7 @@ export function SingleMatches({
         join: match?.fee
           ? "Slot reserved for review."
           : "Registration confirmed.",
-        complete: "Results published. Confirm any payouts in History.",
+        complete: "Results confirmed. Review payouts and public visibility separately in History.",
         cancel: "Match cancelled.",
         pay: "Prize credited and recorded.",
         save_room: "Room saved.",
@@ -1358,6 +1361,9 @@ export function SingleMatches({
                 ))}
                 <p className="whitespace-pre-wrap">{match.notes}</p>
               </section>
+            )}
+            {admin && history && match.status === "Completed" && (
+              <ResultPublication key={match.id + match.revision} match={match} />
             )}
             {admin && <Decisions m={match} run={run} />}
           </div>

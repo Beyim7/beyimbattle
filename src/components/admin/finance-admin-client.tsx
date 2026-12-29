@@ -154,7 +154,7 @@ export function FinanceAdminClient({
       )}
 
       {/* Deposits */}
-      <section className="arena-panel rounded p-5 space-y-4">
+      <section id="deposits" className="arena-panel scroll-mt-24 rounded p-5 space-y-4">
         <h2 className="font-display text-2xl font-bold uppercase">
           Deposit Requests ({deposits.filter((d) => d.status === "pending").length} Pending)
         </h2>
@@ -248,7 +248,7 @@ export function FinanceAdminClient({
       </section>
 
       {/* Withdrawals */}
-      <section className="arena-panel rounded p-5 space-y-4">
+      <section id="withdrawals" className="arena-panel scroll-mt-24 rounded p-5 space-y-4">
         <h2 className="font-display text-2xl font-bold uppercase">
           Withdrawal Requests ({withdrawals.filter((w) => w.status === "pending" || w.status === "approved").length} Open)
         </h2>

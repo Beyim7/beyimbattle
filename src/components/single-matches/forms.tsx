@@ -245,7 +245,7 @@ export function Complete({ m, run }: { m: Match; run: Run }) {
       <h3 className={heading}>Complete match</h3>
       <p className="text-brand">Authorized limit · {m.budget} Coins</p>
       <p>
-        Enter a position for each result to publish. First place is required.
+        Enter a position for each final result. First place is required.
         For teams, select the one player who receives that team’s prize. Names
         reflect registration time. Payment stays with that account.
       </p>
@@ -373,8 +373,8 @@ export function Complete({ m, run }: { m: Match; run: Run }) {
           ))}
           <p className="whitespace-pre-wrap">{review.notes}</p>
           <p>
-            Publishing locks these results and closes the room. Wallets stay
-            unchanged until you confirm each payout in History.
+            Completing the match locks results and closes the room. Confirm payouts
+            and publish to the public leaderboard separately in History.
           </p>
           <div className={actions}>
             <Button
@@ -382,11 +382,11 @@ export function Complete({ m, run }: { m: Match; run: Run }) {
                 run(
                   "complete",
                   { ...review, confirmed: true },
-                  "Publish these final placements and lock all prize allocations?",
+                  "Complete this match and lock prize allocations? The public leaderboard stays private.",
                 )
               }
             >
-              Confirm & publish results
+              Complete match & confirm results
             </Button>
             <Button variant="secondary" onClick={() => setReview(null)}>
               Edit results

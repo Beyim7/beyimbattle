@@ -6,6 +6,35 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
+export type ResultReview = {
+  token: string | null
+  name: string
+  published: boolean
+  preview: {
+    name: string
+    mode: string
+    completed: string | null
+    rows: { username: string; position: number; kills: number | null; coins: number }[]
+  }
+}
+export type SingleStandings = {
+  matches: { key: string; name: string; mode: string }[]
+  more: boolean
+  rows: { match: string; name: string; mode: string; completed: string | null; username: string; position: number; rank: number; kills: number | null; coins: number; total: string }[]
+}
+export type OperationsOverview = {
+  stats: Record<"total_users" | "active_players" | "total_tournaments" | "upcoming_tournaments" | "live_tournaments" | "total_deposits_pkr" | "pending_deposits" | "pending_withdrawals", number>
+  players: number
+  active: number
+  matches: Record<"total" | "upcoming" | "completed" | "live", number>
+  tournament_prizes: string
+  single_prizes: string
+  net: string
+  reviews: number
+  payouts: number
+  activity: { at: string; kind: string; subject: string | null }[]
+}
+
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
@@ -1247,6 +1276,15 @@ export type Database = {
       public_team_count: { Row: { team_count: number }; Relationships: [] }
     }
     Functions: {
+      single_match_standings: {
+        Args: { p_match?: string; p_mode?: string; p_search?: string; p_page?: number }
+        Returns: SingleStandings
+      }
+      admin_operations_overview: { Args: Record<never, never>; Returns: OperationsOverview }
+      single_match_result_review: {
+        Args: { p_event: string; p_revision: number; p_action: string; p_data: Json }
+        Returns: ResultReview
+      }
       single_match_listing_review: {
         Args: { p_event: string; p_revision: number; p_action: string; p_data: Json }
         Returns: undefined

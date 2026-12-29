@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { SingleStandingsPanel } from "@/components/single-matches/standings";
 import { Breadcrumbs } from "@/components/site-schema";
 import { listingMetadata } from "@/lib/site-metadata";
 import { navigationRead } from "@/lib/navigation-read";
@@ -21,9 +22,10 @@ export const dynamic = "force-dynamic";
 export default async function LeaderboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tournament?: string; q?: string; season?: string }>;
+  searchParams: Promise<{ tournament?: string; q?: string; season?: string; board?: string; mode?: string; match?: string; page?: string }>;
 }) {
   const params = await searchParams;
+  const single = params.board === "single";
   const tournamentFilter = typeof params.tournament === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.tournament) ? params.tournament : "";
   const search = typeof params.q === "string" ? params.q.trim().replace(/^@/, "").slice(0, 100) : "";
   const seasonFilter = typeof params.season === "string" ? params.season : "";
@@ -31,6 +33,16 @@ export default async function LeaderboardPage({
   return (
     <main className="competition-screen mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <Breadcrumbs path="/leaderboard" />
+      <nav aria-label="Leaderboard navigation" className="mb-7 grid grid-cols-2 gap-1 rounded-lg border border-arena-border bg-arena-surface p-1 sm:inline-grid">
+        {["Tournament Leaderboard","Single Match Leaderboard"].map((label,i)=>(
+          <Link key={label} href={i ? "/leaderboard?board=single" : "/leaderboard"}
+            aria-current={single===Boolean(i) ? "page":undefined}
+            className="grid min-h-11 place-items-center rounded px-3 py-2 text-center text-sm font-bold text-arena-muted hover:text-brand aria-[current=page]:bg-brand aria-[current=page]:text-arena-bg">{label}</Link>
+        ))}
+      </nav>
+      {single ? <Suspense key={JSON.stringify(params)} fallback={<p role="status">Loading Single Match results…</p>}>
+        <SingleStandingsPanel search={search} match={params.match} mode={params.mode} page={params.page} />
+      </Suspense> : <>
       <div className="mb-8">
         <p className="arena-kicker">Top 100 / Confirmed prizes</p>
         <h1 className="mt-2 font-display text-4xl font-black uppercase tracking-tight sm:text-5xl">
@@ -48,6 +60,7 @@ export default async function LeaderboardPage({
       >
         <Standings {...{ tournamentFilter, search, seasonFilter }} />
       </Suspense>
+      </>}
     </main>
   );
 }
